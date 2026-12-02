@@ -11,6 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:battery_plus/battery_plus.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 const kBg = Color(0xFF07130E);
 const kCard = Color(0xFF0D1C15);
@@ -123,6 +126,15 @@ class _HomePageState extends State<HomePage> {
   Timer? phoneTimer;
   Timer? captureTimer;
 
+  // حساسات الموبايل (الموبايل عقدة)
+  final Battery _battery = Battery();
+  double? batLevel;
+  bool charging = false;
+  double? lat, lon;
+  double accel = 0;
+  StreamSubscription? _accelSub;
+  bool offlineMode = false;
+
   final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
   final Map<String, DateTime> _lastAlert = {};
   String? banner;
@@ -137,6 +149,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _loadPrefs();
     _initNotifications();
+    _startPhoneSensors();
     phoneTimer = Timer.periodic(const Duration(seconds: 60), (_) => _publishPhone());
   }
 
@@ -145,9 +158,38 @@ class _HomePageState extends State<HomePage> {
     phoneTimer?.cancel();
     captureTimer?.cancel();
     bannerTimer?.cancel();
+    _accelSub?.cancel();
     emailCtl.dispose();
     passCtl.dispose();
     super.dispose();
+  }
+
+  Future<void> _startPhoneSensors() async {
+    try {
+      final lvl = await _battery.batteryLevel;
+      setState(() => batLevel = lvl.toDouble());
+      _battery.onBatteryStateChanged.listen((st) {
+        setState(() => charging = st == BatteryState.charging || st == BatteryState.full);
+        _battery.batteryLevel.then((v) => setState(() => batLevel = v.toDouble()));
+      });
+    } catch (_) {}
+    try {
+      _accelSub = accelerometerEventStream().listen((e) {
+        final m = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        setState(() => accel = m);
+      });
+    } catch (_) {}
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
+        final pos = await Geolocator.getCurrentPosition();
+        setState(() {
+          lat = pos.latitude;
+          lon = pos.longitude;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _initNotifications() async {
@@ -320,10 +362,13 @@ class _HomePageState extends State<HomePage> {
 
   void _publishPhone() {
     _publish('phone', {
-      'battery': null,
-      'charging': null,
+      'battery': batLevel?.round(),
+      'charging': charging,
       'net': _mqOnline ? 'wifi' : 'none',
       'distance_m': null,
+      'lat': lat,
+      'lon': lon,
+      'accel': double.parse(accel.toStringAsFixed(2)),
       'ts': DateTime.now().millisecondsSinceEpoch,
     });
   }
@@ -614,6 +659,23 @@ class _HomePageState extends State<HomePage> {
   Widget _live() {
     final lowTank = r.water != null && r.water! < 1;
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (!_mqOnline)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: .10),
+              border: Border.all(color: Colors.orange),
+              borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Icon(Icons.cloud_off, color: Colors.orange, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(
+                    'بدون اتصال — البيانات محفوظة على الموبايل (${hist.length} قراءة) والأوامر بتتبعت لما يرجع',
+                    style: const TextStyle(fontSize: 12))),
+          ]),
+        ),
       if (banner != null)
         Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -738,6 +800,28 @@ class _HomePageState extends State<HomePage> {
                   style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
             ]),
           ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.smartphone, color: kGreen, size: 18),
+            SizedBox(width: 8),
+            Text('الموبايل كعقدة', style: TextStyle(fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _metric('البطارية', batLevel == null ? '--' : batLevel!.toStringAsFixed(0), '%', kGreen)),
+            const SizedBox(width: 10),
+            Expanded(child: _metric('الشحن', charging ? 'بيتشحن' : 'مش بيشحن', '', Colors.lightBlueAccent)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _metric('الحركة', accel.toStringAsFixed(1), 'm/s²', Colors.purpleAccent)),
+            const SizedBox(width: 10),
+            Expanded(child: _metric('الموقع', lat == null ? '--' : '${lat!.toStringAsFixed(3)},${lon!.toStringAsFixed(3)}', '', Colors.tealAccent)),
+          ]),
         ]),
       ),
       const SizedBox(height: 12),
