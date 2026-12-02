@@ -102,7 +102,8 @@ class _HomePageState extends State<HomePage> {
   String mqState = 'غير متصل';
   String mqEndpoint = '';
   String mqErr = '';
-  static const String kAppVersion = '1.6.0 (6)';
+  final List<String> mqAttempts = [];
+  static const String kAppVersion = '1.7.0 (7)';
   final Reading r = Reading();
   final List<String> log = [];
   final List<Map<String, dynamic>> hist = [];
@@ -444,11 +445,15 @@ class _HomePageState extends State<HomePage> {
     }
     mqErr = '';
     mqEndpoint = '';
+    setState(() => mqAttempts.clear());
     for (var i = 0; i < cands.length; i++) {
       final ep = cands[i];
       setState(() => mqState = 'بيتصل ${i + 1}/${cands.length}');
+      // maxConnectionAttempts: 1 — وإلا المكتبة بتعيد المحاولة جوه نفس الاتصال
+      // وتقعد تنتظر من غير ما ترجع، فالطابور ما بيوصلش للبروكر اللي بعده.
       final c = MqttServerClient.withPort(
-          ep, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', _portOf(ep));
+          ep, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', _portOf(ep),
+          maxConnectionAttempts: 1);
       // WebSocket مطلوب. مش بنحدد c.secure = true خالص: في mqtt_client العلامة دي
       // بتلغي الـ WebSocket وتحوّل الاتصال لـ TCP+TLS عادي، والتشفير هنا جاي من
       // scheme الـ wss:// نفسه.
@@ -512,8 +517,11 @@ class _HomePageState extends State<HomePage> {
           } catch (_) {}
         }
       });
+      // مهلة صريحة 10 ثواني: WebSocket.connect جوه المكتبة مالوش timeout،
+      // فلو الاتصال علّق بيفضل مستني للأبد وما بيكملش للبروكر اللي بعده.
+      String outcome;
       try {
-        await c.connect();
+        await c.connect().timeout(const Duration(seconds: 10));
         if (c.connectionStatus?.state == MqttConnectionState.connected) {
           mq = c;
           setState(() {
@@ -523,12 +531,15 @@ class _HomePageState extends State<HomePage> {
           _log('اتصل بـ $ep');
           return;
         }
-        mqErr = 'connect() رجع بدون اتصال (${c.connectionStatus?.returnCode})';
-        _log('فشل $ep: $mqErr');
+        outcome = 'connect() رجع بدون اتصال (${c.connectionStatus?.returnCode})';
+      } on TimeoutException {
+        outcome = 'timeout بعد 10 ثواني';
       } catch (e) {
-        mqErr = e.toString();
-        _log('فشل $ep: $mqErr');
+        outcome = e.toString();
       }
+      mqErr = outcome;
+      setState(() => mqAttempts.add('$ep ← $outcome'));
+      _log('فشل $ep: $outcome');
       try {
         c.disconnect();
       } catch (_) {}
@@ -1085,10 +1096,16 @@ class _HomePageState extends State<HomePage> {
               Text(
                   'بدون اتصال — البيانات محفوظة على الموبايل (${hist.length} قراءة) والأوامر بتتبعت لما يرجع',
                   style: const TextStyle(fontSize: 12)),
-              if (mqErr.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('المحاولة: $mqState',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              if (mqAttempts.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                SelectableText('آخر خطأ: $mqErr',
-                    style: const TextStyle(fontSize: 10, color: Colors.orangeAccent)),
+                ...mqAttempts.map((a) => Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: SelectableText(a,
+                          style: const TextStyle(fontSize: 10, color: Colors.orangeAccent)),
+                    )),
               ],
               if (mqEndpoint.isNotEmpty) ...[
                 const SizedBox(height: 4),
