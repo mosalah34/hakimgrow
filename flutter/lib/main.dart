@@ -9,11 +9,6 @@ import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:battery_plus/battery_plus.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:sensors_plus/sensors_plus.dart';
 
 const kBg = Color(0xFF07130E);
 const kCard = Color(0xFF0D1C15);
@@ -127,15 +122,12 @@ class _HomePageState extends State<HomePage> {
   Timer? captureTimer;
 
   // حساسات الموبايل (الموبايل عقدة)
-  final Battery _battery = Battery();
   double? batLevel;
   bool charging = false;
   double? lat, lon;
   double accel = 0;
-  StreamSubscription? _accelSub;
   bool offlineMode = false;
 
-  final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
   final Map<String, DateTime> _lastAlert = {};
   String? banner;
   Timer? bannerTimer;
@@ -158,81 +150,29 @@ class _HomePageState extends State<HomePage> {
     phoneTimer?.cancel();
     captureTimer?.cancel();
     bannerTimer?.cancel();
-    _accelSub?.cancel();
     emailCtl.dispose();
     passCtl.dispose();
     super.dispose();
   }
 
   Future<void> _startPhoneSensors() async {
-    try {
-      final lvl = await _battery.batteryLevel;
-      setState(() => batLevel = lvl.toDouble());
-      _battery.onBatteryStateChanged.listen((st) {
-        setState(() => charging = st == BatteryState.charging || st == BatteryState.full);
-        _battery.batteryLevel.then((v) => setState(() => batLevel = v.toDouble()));
-      });
-    } catch (_) {}
-    try {
-      _accelSub = accelerometerEventStream().listen((e) {
-        final m = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-        setState(() => accel = m);
-      });
-    } catch (_) {}
-    try {
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
-        final pos = await Geolocator.getCurrentPosition();
-        setState(() {
-          lat = pos.latitude;
-          lon = pos.longitude;
-        });
-      }
-    } catch (_) {}
+    // حساسات الموبايل (بطارية/GPS/حركة) محتاجة plugins — اتأجلت للنسخة الجاية
   }
 
-  Future<void> _initNotifications() async {
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const ios = DarwinInitializationSettings();
-    await _ln.initialize(const InitializationSettings(android: android, iOS: ios));
-    try {
-      await _ln
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
-    } catch (_) {}
-  }
+  Future<void> _initNotifications() async {}
 
-  /// إشعار محلي — شغال بدون إنترنت. كل نوع له 10 دقايق تهدئة عشان ما يزعجش.
+  /// تنبيه داخل التطبيق (بدون إنترنت). كل نوع له 10 دقايق تهدئة.
   Future<void> _notify(String key, String title, String body) async {
     final now = DateTime.now();
     final last = _lastAlert[key];
     if (last != null && now.difference(last) < const Duration(minutes: 10)) return;
     _lastAlert[key] = now;
-    if (mounted) {
-      setState(() => banner = '$title — $body');
-      bannerTimer?.cancel();
-      bannerTimer = Timer(const Duration(seconds: 6), () {
-        if (mounted) setState(() => banner = null);
-      });
-    }
-    try {
-      await _ln.show(
-        key.hashCode & 0x7fffffff,
-        title,
-        body,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'hakimgrow_alerts',
-            'تنبيهات حكيم',
-            channelDescription: 'تنبيهات المزرعة (مياه، رطوبة، حرارة، صحة)',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-          iOS: DarwinNotificationDetails(),
-        ),
-      );
-    } catch (_) {}
+    if (!mounted) return;
+    setState(() => banner = '$title — $body');
+    bannerTimer?.cancel();
+    bannerTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => banner = null);
+    });
   }
 
   void _checkAlerts() {
@@ -978,20 +918,6 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 8),
               TextField(controller: photoCtl, decoration: const InputDecoration(labelText: 'رابط صورة النبات')),
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  try {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
-                    if (x != null) {
-                      final bytes = await x.readAsBytes();
-                      photoCtl.text = 'data:image/jpeg;base64,${base64Encode(Uint8List.fromList(bytes))}';
-                      setS(() {});
-                    }
-                  } catch (_) {}
-                },
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('اختيار صورة من الجهاز'),
-              ),
               Row(children: [
                 Expanded(
                     child: TextField(
