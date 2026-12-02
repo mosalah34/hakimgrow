@@ -1,0 +1,43 @@
+name: Compile sketches
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'firmware/**'
+      - 'sim/wokwi/**'
+      - '.github/workflows/compile.yml'
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: esp8266_node
+            path: firmware/esp8266_node
+            fqbn: esp8266:esp8266:nodemcuv2
+            core: esp8266:esp8266
+          - name: esp32cam_node
+            path: firmware/esp32cam_node
+            fqbn: esp32:esp32:esp32cam
+            core: esp32:esp32
+          - name: wokwi_sensor_node
+            path: sim/wokwi/sensor_node
+            fqbn: esp32:esp32:esp32
+            core: esp32:esp32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v1
+      - name: Install core and libraries
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install ${{ matrix.core }}
+          arduino-cli lib install "PubSubClient" "DHT sensor library" "Adafruit Unified Sensor" "LiquidCrystal I2C"
+      - name: Compile ${{ matrix.name }}
+        run: arduino-cli compile --fqbn ${{ matrix.fqbn }} ${{ matrix.path }}
