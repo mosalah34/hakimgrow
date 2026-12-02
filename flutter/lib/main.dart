@@ -126,6 +126,19 @@ class _HomePageState extends State<HomePage> {
   DateTime? lastImageAt;
   bool autoCapture = false;
   int _seq = 0;
+
+  // الكاميرا والرفع على السحابة (imgbb / freeimage) + Firestore
+  String imgbbKey = '';
+  String freeImgKey = '';
+  String camDoc = 'camera/status';   // مسار مستند الكاميرا في Firestore
+  String galleryCol = 'gallery';     // مجموعة المعرض في Firestore
+  String camStatus = 'ready';
+  String? lastImageUrl;              // الرابط بعد الرفع
+  String cloudMsg = '';              // نتيجة الكتابة على Firestore
+  bool camBusy = false;
+  String fbToken = '';
+  String fbRefresh = '';
+  int fbTokenAt = 0;
   Timer? phoneTimer;
   Timer? captureTimer;
 
@@ -238,6 +251,21 @@ class _HomePageState extends State<HomePage> {
       fbKey = p.getString('fbKey') ?? '';
       fbProject = p.getString('fbProject') ?? '';
       userEmail = p.getString('userEmail');
+      imgbbKey = p.getString('imgbbKey') ?? '';
+      freeImgKey = p.getString('freeImgKey') ?? '';
+      camDoc = p.getString('camDoc') ?? camDoc;
+      galleryCol = p.getString('galleryCol') ?? galleryCol;
+      fbToken = p.getString('fbToken') ?? '';
+      fbRefresh = p.getString('fbRefresh') ?? '';
+      fbTokenAt = p.getInt('fbTokenAt') ?? 0;
+      r.mode = p.getString('mode') ?? r.mode;
+      final hraw = p.getString('hist');
+      if (hraw != null && hraw.isNotEmpty) {
+        hist.clear();
+        for (final e in jsonDecode(hraw) as List) {
+          hist.add((e as Map).cast<String, dynamic>());
+        }
+      }
       final raw = p.getString('plants');
       if (raw != null && raw.isNotEmpty) {
         plants = (jsonDecode(raw) as List)
@@ -255,6 +283,113 @@ class _HomePageState extends State<HomePage> {
     await p.setInt('port', port);
     await p.setString('fbKey', fbKey);
     await p.setString('fbProject', fbProject);
+    await p.setString('imgbbKey', imgbbKey);
+    await p.setString('freeImgKey', freeImgKey);
+    await p.setString('camDoc', camDoc);
+    await p.setString('galleryCol', galleryCol);
+    await p.setString('mode', r.mode);
+    await p.setString('fbToken', fbToken);
+    await p.setString('fbRefresh', fbRefresh);
+    await p.setInt('fbTokenAt', fbTokenAt);
+  }
+
+  /// سجل القراءات بيتحفظ على الموبايل عشان الرسم يفضل موجود بعد إعادة التشغيل.
+  Future<void> _saveHist() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('hist', jsonEncode(hist));
+    } catch (_) {}
+  }
+
+  /* ------------------------- Firestore (REST) ------------------------- */
+  Map<String, dynamic> _fsVal(Object? v) {
+    if (v is int) return {'integerValue': '$v'};
+    if (v is double) return {'doubleValue': v};
+    if (v is bool) return {'booleanValue': v};
+    if (v is String) return {'stringValue': v};
+    return {'nullValue': null};
+  }
+
+  Map<String, dynamic> _fsBody(Map<String, dynamic> m) =>
+      {'fields': m.map((k, v) => MapEntry(k, _fsVal(v)))};
+
+  /// توكن صالح، بيجدد نفسه من refresh token لو انتهى وقته.
+  Future<String?> _fbIdToken() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (fbToken.isNotEmpty && now - fbTokenAt < 50 * 60 * 1000) return fbToken;
+    if (fbRefresh.isNotEmpty && fbKey.isNotEmpty) {
+      try {
+        final res = await http.post(
+          Uri.parse('https://securetoken.googleapis.com/v1/token?key=$fbKey'),
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: {'grant_type': 'refresh_token', 'refresh_token': fbRefresh},
+        );
+        if (res.statusCode == 200) {
+          final j = jsonDecode(res.body) as Map<String, dynamic>;
+          fbToken = (j['id_token'] ?? '').toString();
+          fbRefresh = (j['refresh_token'] ?? fbRefresh).toString();
+          fbTokenAt = now;
+          final p = await SharedPreferences.getInstance();
+          await p.setString('fbToken', fbToken);
+          await p.setString('fbRefresh', fbRefresh);
+          await p.setInt('fbTokenAt', fbTokenAt);
+        }
+      } catch (_) {}
+    }
+    return fbToken.isEmpty ? null : fbToken;
+  }
+
+  String? _fsUrl(String path) {
+    if (fbProject.isEmpty) return null;
+    return 'https://firestore.googleapis.com/v1/projects/$fbProject/databases/(default)/documents/$path';
+  }
+
+  /// PATCH: بيكتب الحقول على مستند وبيعمل المستند لو مش موجود. بيرجع رسالة خطأ أو null.
+  Future<String?> _fsPatch(String path, Map<String, dynamic> fields) async {
+    final base = _fsUrl(path);
+    if (base == null) return 'محتاج Project ID في الإعدادات';
+    final tok = await _fbIdToken();
+    if (tok == null && fbKey.isEmpty) return 'محتاج تسجيل دخول أو API key';
+    final url = tok == null ? '$base?key=$fbKey' : base;
+    try {
+      final res = await http.patch(
+        Uri.parse(url),
+        headers: {
+          'Content-Type': 'application/json',
+          if (tok != null) 'Authorization': 'Bearer $tok',
+        },
+        body: jsonEncode(_fsBody(fields)),
+      );
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      final b = res.body.length > 180 ? res.body.substring(0, 180) : res.body;
+      return 'Firestore ${res.statusCode}: $b';
+    } catch (e) {
+      return 'Firestore: $e';
+    }
+  }
+
+  /// POST: مستند جديد بمعرّف تلقائي جوه مجموعة. بيرجع رسالة خطأ أو null.
+  Future<String?> _fsCreate(String collection, Map<String, dynamic> fields) async {
+    final base = _fsUrl(collection);
+    if (base == null) return 'محتاج Project ID في الإعدادات';
+    final tok = await _fbIdToken();
+    if (tok == null && fbKey.isEmpty) return 'محتاج تسجيل دخول أو API key';
+    final url = tok == null ? '$base?key=$fbKey' : base;
+    try {
+      final res = await http.post(
+        Uri.parse(url),
+        headers: {
+          'Content-Type': 'application/json',
+          if (tok != null) 'Authorization': 'Bearer $tok',
+        },
+        body: jsonEncode(_fsBody(fields)),
+      );
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      final b = res.body.length > 180 ? res.body.substring(0, 180) : res.body;
+      return 'Firestore ${res.statusCode}: $b';
+    } catch (e) {
+      return 'Firestore: $e';
+    }
   }
 
   Future<void> _savePlants() async {
@@ -308,6 +443,7 @@ class _HomePageState extends State<HomePage> {
           if (u != null && u.isNotEmpty) {
             setState(() {
               lastImage = u;
+              lastImageUrl = u;
               lastImageAt = DateTime.now();
               images.insert(0, u);
               if (images.length > 12) images.removeLast();
@@ -368,6 +504,7 @@ class _HomePageState extends State<HomePage> {
           'hum': r.hum,
         });
         if (hist.length > 120) hist.removeAt(0);
+        _saveHist();
       } else if (t == 'state') {
         r.pump = d['pump'] == 1 || d['pump'] == true;
         r.fan = d['fan'] == 1 || d['fan'] == true;
@@ -409,23 +546,154 @@ class _HomePageState extends State<HomePage> {
 
   void _capture() => _sendCmd({'id': _newId(), 'set': 'capture'});
 
-  /// تصوير بكاميرا الموبايل نفسه — بديل لما كاميرا ESP32-CAM تفشل في الرفع.
+  /// رفع على imgbb (لو فيه مفتاح)، وبعدها freeimage.host كخطة تانية.
+  /// مفيش Firebase Storage هنا: التخزين مدفوع، فالصورة بترفع على مستضيف صور مجاني
+  /// والرابط هو اللي بيتحفظ في Firestore.
+  Future<String?> _uploadImgbb(Uint8List bytes) async {
+    if (imgbbKey.isEmpty) return null;
+    try {
+      final req = http.MultipartRequest(
+          'POST', Uri.parse('https://api.imgbb.com/1/upload?key=$imgbbKey'));
+      req.files.add(http.MultipartFile.fromBytes('image', bytes, filename: 'cam.jpg'));
+      final res = await req.send().timeout(const Duration(seconds: 45));
+      final body = await res.stream.bytesToString();
+      if (res.statusCode != 200) {
+        _log('imgbb HTTP ${res.statusCode}');
+        return null;
+      }
+      final j = jsonDecode(body) as Map<String, dynamic>;
+      final d = j['data'];
+      final u = (d is Map ? (d['url'] ?? d['display_url']) : null)?.toString();
+      if (u != null && u.isNotEmpty) return u;
+      _log('imgbb: مفيش رابط في الرد');
+      return null;
+    } catch (e) {
+      _log('imgbb error: $e');
+      return null;
+    }
+  }
+
+  Future<String?> _uploadFreeImage(Uint8List bytes) async {
+    if (freeImgKey.isEmpty) return null;
+    try {
+      final req = http.MultipartRequest(
+          'POST', Uri.parse('https://freeimage.host/api/1/upload'));
+      req.fields['key'] = freeImgKey;
+      req.fields['format'] = 'json';
+      req.fields['source'] = base64Encode(bytes);
+      final res = await req.send().timeout(const Duration(seconds: 45));
+      final body = await res.stream.bytesToString();
+      if (res.statusCode != 200) {
+        _log('freeimage HTTP ${res.statusCode}');
+        return null;
+      }
+      final j = jsonDecode(body) as Map<String, dynamic>;
+      final img = j['image'];
+      final u = (img is Map ? (img['url'] ?? img['display_url']) : null)?.toString();
+      if (u != null && u.isNotEmpty) return u;
+      return null;
+    } catch (e) {
+      _log('freeimage error: $e');
+      return null;
+    }
+  }
+
+  /// تصوير بكاميرا الموبايل → رفع الصورة → كتابة الرابط والوقت في Firestore.
   Future<void> _phoneCapture() async {
+    if (camBusy) return;
+    setState(() {
+      camBusy = true;
+      camStatus = 'capturing';
+      cloudMsg = 'بيجهز الكاميرا...';
+    });
     try {
       final x = await _picker.pickImage(
-          source: ImageSource.camera, maxWidth: 1024, maxHeight: 1024, imageQuality: 80);
-      if (x == null) return;
+          source: ImageSource.camera, maxWidth: 1280, maxHeight: 1280, imageQuality: 85);
+      if (x == null) {
+        setState(() {
+          camBusy = false;
+          camStatus = 'cancelled';
+          cloudMsg = 'التصوير اتلغى';
+        });
+        return;
+      }
       final bytes = await x.readAsBytes();
-      final uri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      final name = x.name.toLowerCase();
+      final fmt = (x.mimeType ?? (name.endsWith('.png') ? 'image/png' : 'image/jpeg')).toString();
+      final ts = DateTime.now().millisecondsSinceEpoch;
       setState(() {
-        lastImage = uri;
+        lastImage = 'data:$fmt;base64,${base64Encode(bytes)}';
         lastImageAt = DateTime.now();
-        images.insert(0, uri);
+        camStatus = 'uploading';
+        cloudMsg = 'اتصورت ${(bytes.length / 1024).toStringAsFixed(0)} كيلو — بيرفع...';
+      });
+      _log('camera: ${bytes.length} bytes $fmt');
+
+      String? url = await _uploadImgbb(bytes);
+      if (url == null) url = await _uploadFreeImage(bytes);
+
+      if (url == null) {
+        final noKey = imgbbKey.isEmpty && freeImgKey.isEmpty;
+        setState(() {
+          camBusy = false;
+          camStatus = 'upload_failed';
+          cloudMsg = noKey
+              ? 'الصورة اتحفظت على الموبايل بس — حط مفتاح imgbb أو freeimage في الإعدادات عشان تترفع ويتحفظ رابطها'
+              : 'الرفع فشل — الصورة محفوظة على الموبايل، شوف آخر الرسائل';
+        });
+        _notify('img', 'الصورة اتلقطت', noKey ? 'محتاجة مفتاح رفع في الإعدادات' : 'الرفع فشل');
+        await _fsPatch(camDoc, {'cam_status': 'upload_failed', 'cam_lastUpdate': ts});
+        return;
+      }
+
+      final shown = url;
+      setState(() {
+        lastImageUrl = shown;
+        lastImage = shown;
+        lastImageAt = DateTime.now();
+        camStatus = 'ready';
+        images.insert(0, shown);
         if (images.length > 10) images.removeLast();
       });
-      _notify('img', 'صورة من كاميرا الموبايل', 'اتحفظت في سجل الصور — بديل كاميرا الجيت واي');
-      _log('phone camera: ${bytes.length} bytes');
+      _log('uploaded: $shown');
+
+      final camErr = await _fsPatch(camDoc, {
+        'latestImageUrl': shown,
+        'latestImageTime': ts,
+        'latestImageSize': bytes.length,
+        'latestImageFormat': fmt,
+        'cam_status': 'ready',
+        'cam_lastUpdate': ts,
+      });
+      final galErr = await _fsCreate(galleryCol, {
+        'latestImageUrl': shown,
+        'latestImageTime': ts,
+        'latestImageSize': bytes.length,
+        'latestImageFormat': fmt,
+        'url': shown,
+        'timestamp': ts,
+        'size': bytes.length,
+        'format': fmt,
+        'source': 'phone',
+        'cam_status': 'ready',
+        'cam_lastUpdate': ts,
+      });
+      final err = camErr ?? galErr;
+      setState(() {
+        camBusy = false;
+        cloudMsg = err == null
+            ? 'اتحفظ في Firestore: $camDoc + $galleryCol'
+            : 'الرفع تم، والكتابة على Firestore فشلت — $err';
+      });
+      if (err == null) {
+        _notify('img', 'صورة جديدة', 'اترفعت واتحفظ رابطها في Firestore');
+      }
     } catch (e) {
+      setState(() {
+        camBusy = false;
+        camStatus = 'error';
+        cloudMsg = 'خطأ في الكاميرا: $e';
+      });
       _log('camera error: $e');
       _notify('img', 'كاميرا الموبايل مش متاحة', '$e');
     }
@@ -577,9 +845,15 @@ class _HomePageState extends State<HomePage> {
     );
     if (res.statusCode == 200) {
       final j = jsonDecode(res.body) as Map<String, dynamic>;
+      fbToken = (j['idToken'] ?? '').toString();
+      fbRefresh = (j['refreshToken'] ?? '').toString();
+      fbTokenAt = DateTime.now().millisecondsSinceEpoch;
       setState(() => userEmail = (j['email'] ?? email).toString());
       final p = await SharedPreferences.getInstance();
       await p.setString('userEmail', userEmail!);
+      await p.setString('fbToken', fbToken);
+      await p.setString('fbRefresh', fbRefresh);
+      await p.setInt('fbTokenAt', fbTokenAt);
       return null;
     }
     return 'فشل: ${res.body}';
@@ -587,8 +861,14 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _fbLogout() async {
     setState(() => userEmail = null);
+    fbToken = '';
+    fbRefresh = '';
+    fbTokenAt = 0;
     final p = await SharedPreferences.getInstance();
     await p.remove('userEmail');
+    await p.remove('fbToken');
+    await p.remove('fbRefresh');
+    await p.remove('fbTokenAt');
   }
 
   int get healthScore {
@@ -806,13 +1086,25 @@ class _HomePageState extends State<HomePage> {
                 value: r.mode == 'auto',
                 activeThumbColor: kGreen,
                 onChanged: (v) {
-                  setState(() => r.mode = v ? 'auto' : 'manual');
-                  _setMode(v ? 'auto' : 'manual');
+                  final m = v ? 'auto' : 'manual';
+                  setState(() => r.mode = m);
+                  _setMode(m);
+                  _savePrefs();
+                  _log('mode -> $m');
+                  _snack(v
+                      ? 'الوضع التلقائي اتفعّل — العقدة هي اللي بتتحكم'
+                      : (_mqOnline
+                          ? 'الوضع اليدوي اتفعّل — التحكم بقى في إيدك'
+                          : 'الوضع اليدوي — الأمر في الطابور لحد ما الاتصال يرجع'));
                 }),
           ]),
           _sw('مضخة الري', r.pump, Icons.water_drop, (v) {
             setState(() => r.pump = v);
             _cmd('pump', v);
+            _log('pump -> ${v ? 'ON' : 'OFF'}');
+            _snack(v
+                ? (_mqOnline ? 'أمر تشغيل المضخة اتبعت' : 'أمر تشغيل المضخة في الطابور (مفيش اتصال)')
+                : (_mqOnline ? 'أمر إيقاف المضخة اتبعت' : 'أمر إيقاف المضخة في الطابور'));
           }),
           _sw('مروحة التهوية', r.fan, Icons.wind_power, (v) {
             setState(() => r.fan = v);
@@ -822,6 +1114,11 @@ class _HomePageState extends State<HomePage> {
             setState(() => r.lightOn = v);
             _cmd('light', v);
           }),
+          if (lowTank)
+            const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('الخزان فاضي — العقدة بترفض تشغيل المضخة للحماية، والزرار نفسه شغال',
+                    style: TextStyle(fontSize: 11, color: Colors.orange))),
           if (lastAck.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -890,9 +1187,12 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
-                  onPressed: _phoneCapture,
-                  icon: const Icon(Icons.add_a_photo),
-                  label: const Text('التقاط بكاميرا الموبايل'))),
+                  onPressed: camBusy ? null : _phoneCapture,
+                  icon: camBusy
+                      ? const SizedBox(
+                          width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.add_a_photo),
+                  label: Text(camBusy ? 'بيصور ويرفع...' : 'التقاط بكاميرا الموبايل'))),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -916,6 +1216,17 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 10),
           Text(lastImageAt == null ? 'لم يتم التقاط صور بعد' : 'آخر صورة: ${lastImageAt!.toIso8601String().substring(11, 19)}',
               style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          if (cloudMsg.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(cloudMsg,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: camStatus == 'ready' ? const Color(0xFF9FD3B6) : Colors.orange.shade300))),
+          if (lastImageUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(lastImageUrl!, style: const TextStyle(fontSize: 10, color: Colors.grey))),
           if (lastImage != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -1117,18 +1428,46 @@ class _HomePageState extends State<HomePage> {
   Widget _analytics() {
     final soils = hist.map((e) => (e['soil'] as num?)?.toDouble() ?? 0).toList();
     final temps = hist.map((e) => (e['temp'] as num?)?.toDouble() ?? 0).toList();
+    String stat(List<double> v, String unit) {
+      if (v.isEmpty) return '--';
+      final mn = v.reduce(math.min);
+      final mx = v.reduce(math.max);
+      final avg = v.reduce((a, b) => a + b) / v.length;
+      return 'أقل ${mn.toStringAsFixed(1)}$unit · متوسط ${avg.toStringAsFixed(1)}$unit · أعلى ${mx.toStringAsFixed(1)}$unit';
+    }
+
     return ListView(padding: const EdgeInsets.all(14), children: [
       _box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('اتجاه رطوبة التربة والحرارة', style: TextStyle(fontWeight: FontWeight.bold)),
+          Row(children: [
+            const Text('اتجاه رطوبة التربة والحرارة', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            Text('${hist.length} قراءة', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          ]),
           const SizedBox(height: 10),
-          SizedBox(height: 160, child: CustomPaint(painter: _LinePainter(soils, temps, hist.length), size: Size.infinite)),
+          SizedBox(
+              height: 170,
+              child: CustomPaint(
+                  painter: _LinePainter(soils, temps, hist.length), size: Size.infinite)),
           const SizedBox(height: 6),
           const Row(children: [
-            _Legend(color: kGreen, label: 'رطوبة'),
+            _Legend(color: kGreen, label: 'رطوبة التربة (0-100%)'),
             SizedBox(width: 12),
-            _Legend(color: Colors.orangeAccent, label: 'حرارة'),
+            _Legend(color: Colors.orangeAccent, label: 'حرارة الجو (0-50°)'),
           ]),
+          const SizedBox(height: 8),
+          Text('الرطوبة: ${stat(soils, '%')}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6))),
+          Text('الحرارة: ${stat(temps, '°')}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6))),
+          if (hist.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                  'مفيش قراءات لسه — الرسم بيتغذى من رسائل sensors اللي العقدة بتبعتها. '
+                  'القراءات بتتحفظ على الموبايل فبتفضل موجودة بعد ما تقفل التطبيق.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+            ),
         ]),
       ),
       const SizedBox(height: 12),
@@ -1278,6 +1617,36 @@ class _HomePageState extends State<HomePage> {
         ]),
       ),
       const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الكاميرا والرفع', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(
+              'الصورة بترفع على مستضيف صور مجاني (مفيش Firebase Storage — محتاج خطة مدفوعة). '
+              'الرابط بعد كده بيتحفظ في Firestore مع الوقت والمقاس والصيغة.',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+          const SizedBox(height: 8),
+          TextField(
+              decoration: const InputDecoration(labelText: 'imgbb API key'),
+              controller: TextEditingController(text: imgbbKey),
+              onChanged: (v) => imgbbKey = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'freeimage.host API key (بديل)'),
+              controller: TextEditingController(text: freeImgKey),
+              onChanged: (v) => freeImgKey = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'مسار مستند الكاميرا'),
+              controller: TextEditingController(text: camDoc),
+              onChanged: (v) => camDoc = v.trim().isEmpty ? 'camera/status' : v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'مجموعة المعرض'),
+              controller: TextEditingController(text: galleryCol),
+              onChanged: (v) => galleryCol = v.trim().isEmpty ? 'gallery' : v.trim()),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton(onPressed: _savePrefs, child: const Text('حفظ'))),
+        ]),
+      ),
+      const SizedBox(height: 12),
       Text('المواضيع: hakimgrow/$dev/sensors · state · status · cmd · ack · image · phone · gw/status',
           style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
     ]);
@@ -1371,44 +1740,66 @@ class _GaugePainter extends CustomPainter {
 }
 
 class _LinePainter extends CustomPainter {
-  final List<double> a;
-  final List<double> b;
+  final List<double> a; // رطوبة التربة 0..100
+  final List<double> b; // حرارة الجو 0..50
   final int n;
   _LinePainter(this.a, this.b, this.n);
+
   @override
   void paint(Canvas canvas, Size size) {
     final grid = Paint()
       ..color = kLine
       ..strokeWidth = 1;
-    for (var i = 1; i < 4; i++) {
+    for (var i = 0; i <= 4; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
+    if (a.isEmpty && b.isEmpty) {
+      final tp = TextPainter(
+        text: const TextSpan(
+            text: 'لا توجد قراءات بعد', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+      return;
+    }
 
-    void line(List<double> data, Color color) {
-      if (data.length < 2) return;
+    void line(List<double> data, Color color, double minV, double maxV) {
+      if (data.isEmpty) return;
       final p = Paint()
         ..color = color
         ..strokeWidth = 2
         ..style = PaintingStyle.stroke;
+      final dot = Paint()..color = color;
+      final span = (maxV - minV) == 0 ? 1.0 : (maxV - minV);
+      Offset at(int i) {
+        final x = data.length == 1 ? size.width / 2 : size.width * i / (data.length - 1);
+        final v = ((data[i] - minV) / span).clamp(0.0, 1.0);
+        return Offset(x, size.height - v * (size.height - 10) - 5);
+      }
+
+      if (data.length == 1) {
+        canvas.drawCircle(at(0), 4, dot);
+        return;
+      }
       final path = Path();
       for (var i = 0; i < data.length; i++) {
-        final x = size.width * i / (data.length - 1);
-        final v = data[i].clamp(0, 100) / 100;
-        final y = size.height - v * size.height;
+        final o = at(i);
         if (i == 0) {
-          path.moveTo(x, y);
+          path.moveTo(o.dx, o.dy);
         } else {
-          path.lineTo(x, y);
+          path.lineTo(o.dx, o.dy);
         }
       }
       canvas.drawPath(path, p);
+      canvas.drawCircle(at(data.length - 1), 3, dot);
     }
 
-    line(a, kGreen);
-    line(b, Colors.orangeAccent);
+    line(a, kGreen, 0, 100);
+    line(b, Colors.orangeAccent, 0, 50);
   }
 
   @override
-  bool shouldRepaint(covariant _LinePainter oldDelegate) => oldDelegate.n != n;
+  bool shouldRepaint(covariant _LinePainter oldDelegate) =>
+      oldDelegate.n != n || oldDelegate.a.length != a.length || oldDelegate.b.length != b.length;
 }
