@@ -9,6 +9,7 @@ import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 const kBg = Color(0xFF07130E);
 const kCard = Color(0xFF0D1C15);
@@ -128,6 +129,7 @@ class _HomePageState extends State<HomePage> {
   double accel = 0;
   bool offlineMode = false;
 
+  final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
   final Map<String, DateTime> _lastAlert = {};
   String? banner;
   Timer? bannerTimer;
@@ -159,7 +161,16 @@ class _HomePageState extends State<HomePage> {
     // حساسات الموبايل (بطارية/GPS/حركة) محتاجة plugins — اتأجلت للنسخة الجاية
   }
 
-  Future<void> _initNotifications() async {}
+  Future<void> _initNotifications() async {
+    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const ios = DarwinInitializationSettings();
+    try {
+      await _ln.initialize(const InitializationSettings(android: android, iOS: ios));
+      await _ln
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {}
+  }
 
   /// تنبيه داخل التطبيق (بدون إنترنت). كل نوع له 10 دقايق تهدئة.
   Future<void> _notify(String key, String title, String body) async {
@@ -173,6 +184,23 @@ class _HomePageState extends State<HomePage> {
     bannerTimer = Timer(const Duration(seconds: 6), () {
       if (mounted) setState(() => banner = null);
     });
+    try {
+      await _ln.show(
+        key.hashCode & 0x7fffffff,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'hakimgrow_alerts',
+            'تنبيهات حكيم',
+            channelDescription: 'مياه، رطوبة، حرارة، صحة',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (_) {}
   }
 
   void _checkAlerts() {
