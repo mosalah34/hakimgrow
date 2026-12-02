@@ -4,7 +4,7 @@
 #define WIFI_SSID      "YOUR_WIFI"
 #define WIFI_PASSWORD  "YOUR_PASS"
 #define DEVICE_ID      "hakimgrow-01"
-#define MQTT_HOST      "broker.hivemq.com"
+#define MQTT_HOST      "broker.emqx.io"
 #define MQTT_PORT      1883
 
 /* MAC الجيت واي (ESP32-CAM) — اطبعها من السيريال مونيتور بتاع الجيت واي */
