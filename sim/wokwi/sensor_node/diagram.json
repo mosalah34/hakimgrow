@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "author": "HakimGrow",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "soil", "top": -110, "left": 180, "attrs": { "value": "1500" } },
+    { "type": "wokwi-dht22", "id": "dht", "top": -140, "left": 20, "attrs": { "temperature": "27", "humidity": "55" } },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -140, "left": 320, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "water", "top": -80, "left": 430, "attrs": { "color": "blue", "label": "Tank" } },
+    { "type": "wokwi-led", "id": "relay1", "top": -40, "left": 540, "attrs": { "color": "red", "label": "Pump" } },
+    { "type": "wokwi-led", "id": "relay2", "top": -40, "left": 620, "attrs": { "color": "blue", "label": "Fan" } },
+    { "type": "wokwi-led", "id": "relay3", "top": -40, "left": 700, "attrs": { "color": "yellow", "label": "Light" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 0, "left": 540, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 0, "left": 620, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": 0, "left": 700, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:3V3", "soil:VCC", "red", [] ],
+    [ "esp:GND.1", "soil:GND", "black", [] ],
+    [ "esp:34", "soil:SIG", "green", [] ],
+
+    [ "esp:3V3", "dht:VCC", "red", [] ],
+    [ "esp:GND.1", "dht:GND", "black", [] ],
+    [ "esp:15", "dht:SDA", "green", [] ],
+
+    [ "esp:3V3", "ldr:VCC", "red", [] ],
+    [ "esp:GND.1", "ldr:GND", "black", [] ],
+    [ "esp:35", "ldr:AO", "green", [] ],
+
+    [ "esp:32", "water:1.l", "green", [] ],
+    [ "esp:GND.1", "water:2.l", "black", [] ],
+
+    [ "esp:18", "r1:1", "orange", [] ],
+    [ "r1:2", "relay1:A", "orange", [] ],
+    [ "relay1:C", "esp:GND.2", "black", [] ],
+
+    [ "esp:19", "r2:1", "orange", [] ],
+    [ "r2:2", "relay2:A", "orange", [] ],
+    [ "relay2:C", "esp:GND.2", "black", [] ],
+
+    [ "esp:21", "r3:1", "orange", [] ],
+    [ "r3:2", "relay3:A", "orange", [] ],
+    [ "relay3:C", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
