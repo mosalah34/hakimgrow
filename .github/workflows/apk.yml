@@ -33,16 +33,17 @@ jobs:
         working-directory: flutter
         run: |
           F=android/app/build.gradle.kts
-          if [ -f "$F" ]; then
-            if ! grep -q isCoreLibraryDesugaringEnabled "$F"; then
-              sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$F"
-            fi
-            if ! grep -q coreLibraryDesugaring "$F"; then
-              sed -i 's/^dependencies {/dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")/' "$F"
-            fi
-            echo "--- patched gradle ---"
-            grep -n -e desugar -e compileOptions "$F"
+          ls -l "$F"
+          echo "--- original gradle ---"
+          cat "$F"
+          if ! grep -q "isCoreLibraryDesugaringEnabled" "$F"; then
+            sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$F"
           fi
+          if ! grep -q "coreLibraryDesugaring(" "$F"; then
+            printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$F"
+          fi
+          echo "--- patched gradle ---"
+          grep -n -e desugar -e compileOptions -e "^dependencies" "$F"
       - name: Build APK (release, per ABI)
         working-directory: flutter
         run: flutter build apk --release --split-per-abi
