@@ -109,6 +109,12 @@ class _HomePageState extends State<HomePage> {
   String bleState = 'مش متصل';
   final StringBuffer bleBuf = StringBuffer();
 
+  // WiFi provisioning عبر BLE → ESP32-CAM → ESP-NOW → ESP8266
+  final TextEditingController wifiSsidCtl = TextEditingController();
+  final TextEditingController wifiPskCtl = TextEditingController();
+  String wifiStatus = '';
+  bool wifiBusy = false;
+
   static const String kSvc = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
   static const String kTxUuid = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   static const String kRxUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
@@ -371,6 +377,24 @@ class _HomePageState extends State<HomePage> {
         lastAck = ok ? 'تم بنجاح${reason.isEmpty ? '' : ' ($reason)'}' : 'مرفوض: ${reason.isEmpty ? 'خطأ' : reason}';
         _log('ack: $lastAck');
         if (d['id'] != null) queue.removeWhere((c) => c['id'] == d['id']);
+        if (wifiBusy) {
+          wifiBusy = false;
+          wifiStatus = ok ? 'الجيت واي استلم: $lastAck' : 'الجيت واي رفض: $lastAck';
+        }
+      } else if (t == 'wifi') {
+        final st = (d['status'] ?? '').toString();
+        final ssid = (d['ssid'] ?? '').toString();
+        final ip = (d['ip'] ?? '').toString();
+        final msg = (d['msg'] ?? '').toString();
+        wifiBusy = false;
+        if (st == 'ok') {
+          wifiStatus = 'اتوصلت بالشبكة $ssid${ip.isEmpty ? '' : ' — IP: $ip'}';
+        } else if (st == 'stored') {
+          wifiStatus = 'الجيت واي حفظ البيانات وبعتها للعقدة بـ ESP-NOW — العقدة بتتصل دلوقتي...';
+        } else {
+          wifiStatus = 'فشل: ${msg.isEmpty ? st : msg}';
+        }
+        _log('wifi: $wifiStatus');
       }
     });
   }
@@ -474,6 +498,33 @@ class _HomePageState extends State<HomePage> {
     } catch (_) {
       _log('BLE: $line');
     }
+  }
+
+  Future<void> _provisionWifi() async {
+    final ssid = wifiSsidCtl.text.trim();
+    final psk = wifiPskCtl.text;
+    if (ssid.isEmpty) {
+      setState(() => wifiStatus = 'اكتب اسم الشبكة الأول');
+      return;
+    }
+    if (bleRx == null) {
+      setState(() => wifiStatus = 'محتاج تتصل بالـ ESP32-CAM بالبلوتوث الأول (زرار تحت)');
+      return;
+    }
+    setState(() {
+      wifiBusy = true;
+      wifiStatus = 'اتبعت للجيت واي بالبلوتوث — مستني الرد...';
+    });
+    await _bleSendCmd({'id': _newId(), 'set': 'wifi', 'ssid': ssid, 'psk': psk});
+    _log('BLE wifi → $ssid');
+    Future.delayed(const Duration(seconds: 15), () {
+      if (mounted && wifiBusy) {
+        setState(() {
+          wifiBusy = false;
+          wifiStatus = 'مفيش رد من الجيت واي — اتأكد إنه متوصل بالبلوتوث وإن ESP-NOW شغال';
+        });
+      }
+    });
   }
 
   Future<void> _bleSendCmd(Map<String, dynamic> cmd) async {
@@ -1114,6 +1165,34 @@ class _HomePageState extends State<HomePage> {
                     await _connectMqtt();
                   },
                   child: const Text('حفظ وإعادة الاتصال'))),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ربط الواي فاي بالبلوتوث (WiFi Provisioning)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(
+              'الموبايل بيبعت بيانات الشبكة للـ ESP32-CAM بالبلوتوث، والجيت واي بيحفظها ويبعتها للعقدة ESP8266 بـ ESP-NOW. '
+              '(ESP8266 أصلاً مفيهاش بلوتوث — عشان كده المسار بيمر بالجيت واي.)',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+          const SizedBox(height: 8),
+          TextField(controller: wifiSsidCtl, decoration: const InputDecoration(labelText: 'اسم الشبكة (SSID)')),
+          TextField(
+              controller: wifiPskCtl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'كلمة سر الشبكة (PSK)')),
+          const SizedBox(height: 8),
+          SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                  onPressed: wifiBusy ? null : _provisionWifi,
+                  icon: const Icon(Icons.wifi),
+                  label: Text(wifiBusy ? 'بيبعت...' : 'إرسال بيانات الشبكة'))),
+          if (wifiStatus.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(wifiStatus, style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
+          ],
         ]),
       ),
       const SizedBox(height: 12),
