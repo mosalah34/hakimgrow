@@ -43,5 +43,10 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install ${{ matrix.core }}
           arduino-cli lib install "PubSubClient" "DHT sensor library" "Adafruit Unified Sensor" "LiquidCrystal I2C" "NimBLE-Arduino"
+      - name: Prepare config
+        run: |
+          if [ -f "${{ matrix.path }}/config.example.h" ]; then
+            cp "${{ matrix.path }}/config.example.h" "${{ matrix.path }}/config.h"
+          fi
       - name: Compile ${{ matrix.name }}
         run: arduino-cli compile --fqbn ${{ matrix.fqbn }} ${{ matrix.path }}
