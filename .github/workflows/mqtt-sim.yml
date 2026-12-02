@@ -1,0 +1,124 @@
+name: MQTT demo publisher
+
+on:
+  push:
+    branches: [sim-publisher]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Install paho-mqtt
+        run: pip install paho-mqtt==2.2.0
+      - name: Publish sensors, state and acks until 12:00 EET
+        env:
+          STOP_UTC: "2026-12-02T10:00:00Z"
+        run: |
+          cat > /tmp/sim.py <<'PY'
+          import json, math, time, ssl, datetime, os
+          import paho.mqtt.client as mqtt
+
+          HOST, PORT, PATH = "broker.emqx.io", 8084, "/mqtt"
+          DEV = "hakimgrow-01"
+          STOP = datetime.datetime.strptime(os.environ.get("STOP_UTC", "2026-12-02T10:00:00Z"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+
+          def topic(leaf):
+              return "hakimgrow/%s/%s" % (DEV, leaf)
+
+          def log(m):
+              print(datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%SZ") + " " + m, flush=True)
+
+          st = {"soil": 55.0, "water": 78.0, "base": time.time(), "mode": "auto", "pump": 0, "fan": 0, "lamp": 0}
+
+          def on_connect(c, u, f, rc, p=None):
+              log("CONNECTED rc=%s" % rc)
+              c.subscribe("hakimgrow/%s/#" % DEV, qos=1)
+              log("SUBSCRIBED hakimgrow/%s/#" % DEV)
+
+          def on_message(c, u, msg):
+              t = msg.topic
+              if t in (topic("sensors"), topic("state"), topic("status"), topic("gw/status")):
+                  return
+              body = msg.payload.decode("utf-8", "replace")
+              log("RECV %s %s" % (t, body))
+              if not t.endswith("/cmd"):
+                  return
+              try:
+                  d = json.loads(body)
+              except Exception:
+                  d = {}
+              if d.get("set") == "mode":
+                  st["mode"] = "manual" if str(d.get("value", "")).lower() == "manual" else "auto"
+                  log("MODE -> %s" % st["mode"])
+              dev = d.get("device")
+              if dev:
+                  on = str(d.get("action", "")).upper() == "ON"
+                  if dev == "pump":
+                      st["pump"] = 1 if on else 0
+                  elif dev == "fan":
+                      st["fan"] = 1 if on else 0
+                  elif dev in ("light", "lamp"):
+                      st["lamp"] = 1 if on else 0
+                  log("RELAY %s -> %s (mode=%s)" % (dev, "ON" if on else "OFF", st["mode"]))
+              ack = {"ok": True, "id": d.get("id"), "reason": "", "ts": int(time.time() * 1000)}
+              c.publish(topic("ack"), json.dumps(ack), qos=1)
+              log("SENT ack %s" % json.dumps(ack))
+
+          def on_disconnect(c, u, rc, p=None):
+              log("DISCONNECTED rc=%s" % rc)
+
+          cli = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                            client_id="hakimgrow-sim-gha-%d" % int(time.time()),
+                            transport="websockets", clean_session=True)
+          cli.ws_set_options(path=PATH)
+          cli.tls_set(cert_reqs=ssl.CERT_REQUIRED)
+          cli.reconnect_delay_set(1, 30)
+          cli.on_connect = on_connect
+          cli.on_message = on_message
+          cli.on_disconnect = on_disconnect
+          cli.connect(HOST, PORT, 60)
+          cli.loop_start()
+          time.sleep(3)
+
+          step = 0
+          while time.time() < STOP:
+              now = int(time.time() * 1000)
+              ph = 2 * math.pi * (time.time() - st["base"]) / 600.0
+              temp = 29.0 + 4.0 * math.sin(ph)
+              light = int(round(450 + 450 * math.sin(ph - 1.2)))
+              if light < 0:
+                  light = 0
+              if st["mode"] == "auto":
+                  st["pump"] = 1 if st["soil"] < 30.0 else 0
+                  st["fan"] = 1 if temp > 32.0 else 0
+                  st["lamp"] = 1 if light < 100 else 0
+              if st["pump"]:
+                  st["soil"] += 0.85
+                  st["water"] -= 0.30
+              else:
+                  st["soil"] -= 0.25
+                  st["water"] += 0.05
+              st["soil"] = max(18.0, min(72.0, st["soil"]))
+              st["water"] = max(35.0, min(85.0, st["water"]))
+              hum = max(38.0, min(70.0, 62.0 - (temp - 25.0) * 2.4))
+              sensors = {"soil_moisture": round(st["soil"], 1), "soil_temp": round(temp - 0.8, 1),
+                         "temperature": round(temp, 1), "humidity": round(hum, 1),
+                         "light": int(light), "water_level": round(st["water"], 1), "ts": now}
+              state = {"pump": st["pump"], "fan": st["fan"], "light": st["lamp"], "mode": st["mode"], "ts": now}
+              cli.publish(topic("sensors"), json.dumps(sensors), qos=1)
+              cli.publish(topic("state"), json.dumps(state), qos=1)
+              if step % 5 == 0:
+                  cli.publish(topic("status"), json.dumps({"online": True, "rssi": -58, "ts": now}), qos=1)
+                  cli.publish(topic("gw/status"), "online", qos=1)
+              if step % 15 == 0:
+                  log("PUB sensors %s" % json.dumps(sensors))
+                  log("PUB state %s" % json.dumps(state))
+              step += 1
+              time.sleep(2)
+          log("STOP time reached, exiting after %d steps" % step)
+          cli.loop_stop()
+          cli.disconnect()
+          PY
+          python -u /tmp/sim.py
