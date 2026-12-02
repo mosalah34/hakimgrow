@@ -27,6 +27,7 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <DHT.h>
+#include <espnow.h>   // ESP-NOW: بعت نفس قراءة JSON للجيت واي
 
 /* ------------------------------ إعدادات ------------------------------ */
 const char* WIFI_SSID     = "momo";
@@ -137,12 +138,37 @@ void autoControl(){
 }
 
 /* ------------------------------ MQTT ------------------------------ */
+/* ------------------------------ ESP-NOW (لينك للجيت واي) ------------------------------ */
+/* العقدة بتبعت نفس JSON على ESP-NOW للجيت واي (ESP32-CAM) اللي بيحوّله BLE للموبايل
+   و MQTT للويب. لينك محلي شغال حتى بدون إنترنت. */
+uint8_t GATEWAY_MAC[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};   // broadcast
+
+void onEspNowRecv(uint8_t *mac, uint8_t *data, uint8_t len){
+  char cmd[64];
+  uint8_t n = len < sizeof(cmd)-1 ? len : sizeof(cmd)-1;
+  memcpy(cmd, data, n); cmd[n] = 0;
+  onCommand(cmd, n);            // نفس مسار أوامر MQTT
+}
+
+void espnowInit(){
+  if(esp_now_init() != 0){ Serial.println("ESP-NOW init failed"); return; }
+  esp_now_set_self_role(ESP_NOW_ROLE_COMBO);
+  esp_now_register_recv_cb(onEspNowRecv);
+  esp_now_add_peer(GATEWAY_MAC, ESP_NOW_ROLE_COMBO, 1, NULL, 0);
+  Serial.println("ESP-NOW ready");
+}
+
+void espnowSendJson(const char* json){
+  esp_now_send(GATEWAY_MAC, (uint8_t*)json, strlen(json));
+}
+
 void publishSensors(){
   char buf[220];
   snprintf(buf, sizeof(buf),
     "{\"soil_moisture\":%.1f,\"air_temp\":%.1f,\"humidity\":%.1f,\"light\":%.0f,\"water_level\":%d,\"ts\":%lu}",
     soil, airTemp, humidity, lightLux, waterPct, (unsigned long)(millis()/1000));
   mqtt.publish(topicSensors, buf, true);
+  espnowSendJson(buf);
 }
 
 #if ENABLE_FIREBASE
@@ -260,6 +286,7 @@ void setup(){
 
   dht.begin();
   connectWifi();
+  espnowInit();
 
   snprintf(topicSensors, sizeof(topicSensors), "hakimgrow/%s/sensors", DEVICE_ID);
   snprintf(topicState,   sizeof(topicState),   "hakimgrow/%s/state",   DEVICE_ID);
