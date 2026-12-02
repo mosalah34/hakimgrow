@@ -98,6 +98,9 @@ class _HomePageState extends State<HomePage> {
 
   MqttServerClient? mq;
   String mqState = 'غير متصل';
+  String mqEndpoint = '';
+  String mqErr = '';
+  static const String kAppVersion = '1.6.0 (6)';
   final Reading r = Reading();
   final List<String> log = [];
   final List<Map<String, dynamic>> hist = [];
@@ -400,69 +403,135 @@ class _HomePageState extends State<HomePage> {
   String _topic(String leaf) => 'hakimgrow/$dev/$leaf';
   bool get _mqOnline => mq?.connectionStatus?.state == MqttConnectionState.connected;
 
-  Future<void> _connectMqtt() async {
-    setState(() => mqState = 'بيتصل...');
-    final c = MqttServerClient.withPort(host, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', port);
-    c.useWebSocket = true;
-    c.secure = true;
-    c.logging(on: false);
-    c.keepAlivePeriod = 30;
-    c.websocketProtocols = MqttClientConstants.protocolsSingleDefault;
-    c.onConnected = () {
-      setState(() => mqState = 'متصل');
-      c.subscribe(_topic('sensors'), MqttQos.atLeastOnce);
-      c.subscribe(_topic('state'), MqttQos.atLeastOnce);
-      c.subscribe(_topic('status'), MqttQos.atLeastOnce);
-      c.subscribe(_topic('ack'), MqttQos.atLeastOnce);
-      c.subscribe(_topic('image'), MqttQos.atLeastOnce);
-      c.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
-      _publishPhone();
-      for (final q in List<Map<String, dynamic>>.from(queue)) {
-        _publish('cmd', q);
-      }
-      if (queue.isNotEmpty) {
-        _log('بعت ${queue.length} أمر من الطابور');
-        queue.clear();
-      }
-    };
-    c.onDisconnected = () => setState(() => mqState = 'انقطع');
-    c.updates!.listen((List<MqttReceivedMessage<MqttMessage>> msgs) {
-      final m = msgs.first;
-      final payload = m.payload as MqttPublishMessage;
-      final txt = MqttPublishPayload.bytesToStringAsString(payload.payload.message);
-      final leaf = m.topic.split('/').last;
-      _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
-      if (m.topic.contains('/gw/')) {
-        setState(() => r.gwOnline = txt.toLowerCase().contains('online'));
-      } else if (leaf == 'status') {
-        setState(() => r.online = txt.toLowerCase().contains('online'));
-      } else if (leaf == 'image') {
-        try {
-          final d = jsonDecode(txt) as Map<String, dynamic>;
-          final u = d['url']?.toString();
-          if (u != null && u.isNotEmpty) {
-            setState(() {
-              lastImage = u;
-              lastImageUrl = u;
-              lastImageAt = DateTime.now();
-              images.insert(0, u);
-              if (images.length > 12) images.removeLast();
-            });
-            if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة (تصوير تلقائي)');
-          }
-        } catch (_) {}
-      } else {
-        try {
-          _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
-        } catch (_) {}
-      }
-    });
-    try {
-      await c.connect();
-      mq = c;
-    } catch (e) {
-      setState(() => mqState = 'فشل الاتصال');
+  /// بروكرات WSS بتتجرب بالترتيب — أول واحد يقبل الاتصال هو اللي بنشتغل عليه.
+  static const List<String> _mqEndpoints = <String>[
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt',
+  ];
+
+  int _portOf(String u) {
+    final p = Uri.tryParse(u)?.port ?? 0;
+    return p == 0 ? 8084 : p;
+  }
+
+  /// بيحوّل اللي في الإعدادات لعنوان WSS كامل: scheme + port + مسار /mqtt.
+  String _asWsUri(String h, int p) {
+    final t = h.trim();
+    if (t.isEmpty) return '';
+    if (t.startsWith('ws://') || t.startsWith('wss://')) {
+      final u = Uri.tryParse(t);
+      if (u == null || u.host.isEmpty) return '';
+      final path = (u.path.isEmpty || u.path == '/') ? '/mqtt' : u.path;
+      final q = u.hasQuery ? '?${u.query}' : '';
+      return '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ':$p'}$path$q';
     }
+    if (t.contains(':')) return 'wss://$t/mqtt';
+    return 'wss://$t:$p/mqtt';
+  }
+
+  Future<void> _connectMqtt() async {
+    try {
+      mq?.disconnect();
+    } catch (_) {}
+    final cands = <String>[];
+    final mine = _asWsUri(host, port);
+    if (mine.isNotEmpty) cands.add(mine);
+    for (final e in _mqEndpoints) {
+      if (!cands.contains(e)) cands.add(e);
+    }
+    mqErr = '';
+    mqEndpoint = '';
+    for (var i = 0; i < cands.length; i++) {
+      final ep = cands[i];
+      setState(() => mqState = 'بيتصل ${i + 1}/${cands.length}');
+      final c = MqttServerClient.withPort(
+          ep, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', _portOf(ep));
+      // WebSocket مطلوب. مش بنحدد c.secure = true خالص: في mqtt_client العلامة دي
+      // بتلغي الـ WebSocket وتحوّل الاتصال لـ TCP+TLS عادي، والتشفير هنا جاي من
+      // scheme الـ wss:// نفسه.
+      c.useWebSocket = true;
+      c.logging(on: false);
+      c.keepAlivePeriod = 30;
+      c.connectTimeoutPeriod = 8000;
+      c.websocketProtocols = MqttClientConstants.protocolsSingleDefault;
+      c.onConnected = () {
+        setState(() {
+          mqState = 'متصل';
+          mqEndpoint = ep;
+        });
+        c.subscribe(_topic('sensors'), MqttQos.atLeastOnce);
+        c.subscribe(_topic('state'), MqttQos.atLeastOnce);
+        c.subscribe(_topic('status'), MqttQos.atLeastOnce);
+        c.subscribe(_topic('ack'), MqttQos.atLeastOnce);
+        c.subscribe(_topic('image'), MqttQos.atLeastOnce);
+        c.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
+        _publishPhone();
+        for (final q in List<Map<String, dynamic>>.from(queue)) {
+          _publish('cmd', q);
+        }
+        if (queue.isNotEmpty) {
+          _log('بعت ${queue.length} أمر من الطابور');
+          queue.clear();
+        }
+      };
+      c.onDisconnected = () => setState(() {
+            mqState = 'انقطع';
+            mqEndpoint = '';
+          });
+      c.updates!.listen((List<MqttReceivedMessage<MqttMessage>> msgs) {
+        final m = msgs.first;
+        final payload = m.payload as MqttPublishMessage;
+        final txt = MqttPublishPayload.bytesToStringAsString(payload.payload.message);
+        final leaf = m.topic.split('/').last;
+        _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
+        if (m.topic.contains('/gw/')) {
+          setState(() => r.gwOnline = txt.toLowerCase().contains('online'));
+        } else if (leaf == 'status') {
+          setState(() => r.online = txt.toLowerCase().contains('online'));
+        } else if (leaf == 'image') {
+          try {
+            final d = jsonDecode(txt) as Map<String, dynamic>;
+            final u = d['url']?.toString();
+            if (u != null && u.isNotEmpty) {
+              setState(() {
+                lastImage = u;
+                lastImageUrl = u;
+                lastImageAt = DateTime.now();
+                images.insert(0, u);
+                if (images.length > 12) images.removeLast();
+              });
+              if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة (تصوير تلقائي)');
+            }
+          } catch (_) {}
+        } else {
+          try {
+            _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
+          } catch (_) {}
+        }
+      });
+      try {
+        await c.connect();
+        if (c.connectionStatus?.state == MqttConnectionState.connected) {
+          mq = c;
+          setState(() {
+            mqState = 'متصل';
+            mqEndpoint = ep;
+          });
+          _log('اتصل بـ $ep');
+          return;
+        }
+        mqErr = 'connect() رجع بدون اتصال (${c.connectionStatus?.returnCode})';
+        _log('فشل $ep: $mqErr');
+      } catch (e) {
+        mqErr = e.toString();
+        _log('فشل $ep: $mqErr');
+      }
+      try {
+        c.disconnect();
+      } catch (_) {}
+    }
+    setState(() => mqState = 'فشل الاتصال');
   }
 
   void _publish(String leaf, Map<String, dynamic> msg) {
@@ -982,6 +1051,22 @@ class _HomePageState extends State<HomePage> {
   Widget _live() {
     final lowTank = r.water != null && r.water! < 1;
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (_mqOnline)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: kGreen.withValues(alpha: .12),
+              border: Border.all(color: kGreen),
+              borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Icon(Icons.cloud_done, color: kGreen, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text('متصل — ${mqEndpoint.isEmpty ? 'بروكر' : mqEndpoint}',
+                    style: const TextStyle(fontSize: 12))),
+          ]),
+        ),
       if (!_mqOnline)
         Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -994,9 +1079,21 @@ class _HomePageState extends State<HomePage> {
             const Icon(Icons.cloud_off, color: Colors.orange, size: 18),
             const SizedBox(width: 8),
             Expanded(
-                child: Text(
-                    'بدون اتصال — البيانات محفوظة على الموبايل (${hist.length} قراءة) والأوامر بتتبعت لما يرجع',
-                    style: const TextStyle(fontSize: 12))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  'بدون اتصال — البيانات محفوظة على الموبايل (${hist.length} قراءة) والأوامر بتتبعت لما يرجع',
+                  style: const TextStyle(fontSize: 12)),
+              if (mqErr.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                SelectableText('آخر خطأ: $mqErr',
+                    style: const TextStyle(fontSize: 10, color: Colors.orangeAccent)),
+              ],
+              if (mqEndpoint.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('آخر بروكر: $mqEndpoint',
+                    style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              ],
+            ])),
           ]),
         ),
       if (banner != null)
@@ -1594,6 +1691,9 @@ class _HomePageState extends State<HomePage> {
                     await _connectMqtt();
                   },
                   child: const Text('حفظ وإعادة الاتصال'))),
+          const SizedBox(height: 6),
+          Text('الإصدار $kAppVersion — بيجرب البروكرات بالترتيب',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
         ]),
       ),
       const SizedBox(height: 12),
