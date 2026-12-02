@@ -14,6 +14,7 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 #include "esp_camera.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -35,6 +36,43 @@ uint8_t NODE[6] = NODE_MAC;
 WiFiClient net;
 PubSubClient mqtt(net);
 NimBLECharacteristic* pTx = nullptr;
+
+/* ------------------------------ WiFi provisioning ------------------------------ */
+Preferences prefs;
+String gwSsid, gwPsk;
+
+String jsonVal(const String& s, const char* key) {
+  String pat = String("\"") + key + "\":";
+  int i = s.indexOf(pat);
+  if (i < 0) return "";
+  i += pat.length();
+  while (i < (int)s.length() && s[i] == ' ') i++;
+  if (i >= (int)s.length()) return "";
+  if (s[i] == '"') {
+    int j = s.indexOf('"', i + 1);
+    if (j < 0) return "";
+    return s.substring(i + 1, j);
+  }
+  int j = i;
+  while (j < (int)s.length() && s[j] != ',' && s[j] != '}') j++;
+  return s.substring(i, j);
+}
+
+void loadGwWifi() {
+  prefs.begin("hg", true);
+  gwSsid = prefs.getString("ssid", WIFI_SSID);
+  gwPsk  = prefs.getString("psk",  WIFI_PASSWORD);
+  prefs.end();
+  Serial.printf("gw wifi ssid=%s (from %s)\n", gwSsid.c_str(), gwSsid == String(WIFI_SSID) ? "config" : "flash");
+}
+
+void saveGwWifi(const String& ssid, const String& psk) {
+  prefs.begin("hg", false);
+  prefs.putString("ssid", ssid);
+  prefs.putString("psk", psk);
+  prefs.end();
+  gwSsid = ssid; gwPsk = psk;
+}
 
 char topicSensors[80], topicState[80], topicStatus[80], topicCmd[80], topicAck[80],
      topicImage[80], topicGwStatus[80];
@@ -107,6 +145,31 @@ class RxCallbacks : public NimBLECharacteristicCallbacks {
     inner.trim();
     if (!inner.endsWith("}")) return;      /* إطار ناقص — التطبيق بيبعت الإطار كامل بسطر جديد */
 
+    /* ---- WiFi provisioning: الموبايل → BLE → هنا → ESP-NOW → ESP8266 ---- */
+    if (inner.indexOf("\"set\":\"wifi\"") >= 0) {
+      String ssid = jsonVal(inner, "ssid");
+      String psk  = jsonVal(inner, "psk");
+      if (ssid.length() == 0) { bleNotifyFrame("wifi", "{\"status\":\"fail\",\"msg\":\"no_ssid\"}"); return; }
+      saveGwWifi(ssid, psk);
+      bleNotifyFrame("wifi", (String("{\"status\":\"stored\",\"ssid\":\"") + ssid + "\"}").c_str());
+      HgPacket pw; pw.type = 4; memset(pw.json, 0, sizeof(pw.json));
+      strncpy(pw.json, inner.c_str(), sizeof(pw.json) - 1);
+      esp_now_send(NODE, (uint8_t*)&pw, sizeof(pw));
+      Serial.printf("[BLE] wifi provisioning -> %s\n", ssid.c_str());
+      /* الجيت واي نفسه بينتقل على نفس الشبكة */
+      WiFi.disconnect();
+      WiFi.begin(gwSsid.c_str(), gwPsk.c_str());
+      unsigned long t0 = millis();
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) { delay(300); }
+      if (WiFi.status() == WL_CONNECTED) {
+        String ip = WiFi.localIP().toString();
+        bleNotifyFrame("wifi", (String("{\"status\":\"ok\",\"ssid\":\"") + ssid + "\",\"ip\":\"" + ip + "\"}").c_str());
+      } else {
+        bleNotifyFrame("wifi", "{\"status\":\"fail\",\"msg\":\"gw_wifi_failed\"}");
+      }
+      return;
+    }
+
     char cmd[201];
     inner.toCharArray(cmd, sizeof(cmd));
 
@@ -142,6 +205,12 @@ void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
   if (mqtt.connected() && wasOffline) mqtt.publish(topic, json, true);
 
   bleNotifyFrame(t, json);
+  /* نتيجة provisioning من العقدة بترجع للموبايل كإطار wifi */
+  if (p->type == 3 && strstr(json, "wifi_") != NULL) {
+    const char* st = strstr(json, "wifi_ok") ? "ok" : (strstr(json, "wifi_fail") ? "fail" : "stored");
+    String f = String("{\"status\":\"") + st + "\"}";
+    bleNotifyFrame("wifi", f.c_str());
+  }
   Serial.printf("[ESP-NOW] type=%d %s\n", p->type, json);
 }
 
@@ -223,7 +292,7 @@ void onMqtt(char* topic, byte* payload, unsigned int len) {
 void connectWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(gwSsid.c_str(), gwPsk.c_str());
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(300);
 }
@@ -277,6 +346,7 @@ void setup() {
   snprintf(topicImage,    sizeof(topicImage),    "hakimgrow/%s/image",   DEVICE_ID);
   snprintf(topicGwStatus, sizeof(topicGwStatus), "hakimgrow/%s/gw/status", DEVICE_ID);
 
+  loadGwWifi();
   connectWifi();
   camInit();
   espnowInit();
