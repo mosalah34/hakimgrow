@@ -10,6 +10,7 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 const kBg = Color(0xFF07130E);
 const kCard = Color(0xFF0D1C15);
@@ -122,6 +123,11 @@ class _HomePageState extends State<HomePage> {
   Timer? phoneTimer;
   Timer? captureTimer;
 
+  final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
+  final Map<String, DateTime> _lastAlert = {};
+  String? banner;
+  Timer? bannerTimer;
+
   String? userEmail;
   final TextEditingController emailCtl = TextEditingController();
   final TextEditingController passCtl = TextEditingController();
@@ -130,6 +136,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadPrefs();
+    _initNotifications();
     phoneTimer = Timer.periodic(const Duration(seconds: 60), (_) => _publishPhone());
   }
 
@@ -137,9 +144,71 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     phoneTimer?.cancel();
     captureTimer?.cancel();
+    bannerTimer?.cancel();
     emailCtl.dispose();
     passCtl.dispose();
     super.dispose();
+  }
+
+  Future<void> _initNotifications() async {
+    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const ios = DarwinInitializationSettings();
+    await _ln.initialize(const InitializationSettings(android: android, iOS: ios));
+    try {
+      await _ln
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {}
+  }
+
+  /// إشعار محلي — شغال بدون إنترنت. كل نوع له 10 دقايق تهدئة عشان ما يزعجش.
+  Future<void> _notify(String key, String title, String body) async {
+    final now = DateTime.now();
+    final last = _lastAlert[key];
+    if (last != null && now.difference(last) < const Duration(minutes: 10)) return;
+    _lastAlert[key] = now;
+    if (mounted) {
+      setState(() => banner = '$title — $body');
+      bannerTimer?.cancel();
+      bannerTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => banner = null);
+      });
+    }
+    try {
+      await _ln.show(
+        key.hashCode & 0x7fffffff,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'hakimgrow_alerts',
+            'تنبيهات حكيم',
+            channelDescription: 'تنبيهات المزرعة (مياه، رطوبة، حرارة، صحة)',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  void _checkAlerts() {
+    if (r.water != null && r.water! < 1) {
+      _notify('tank', 'خزان المياه فاضي', 'المضخة اتقفلت للحماية — عبّي الخزان');
+    }
+    if (r.soil != null && r.soil! < 30) {
+      _notify('soil', 'التربة محتاجة ري', 'رطوبة التربة ${r.soil!.toStringAsFixed(0)}% (أقل من 30%)');
+    }
+    if (r.temp != null && (r.temp! > 32 || r.temp! < 15)) {
+      _notify('temp', 'حرارة الجو خارج النطاق', '${r.temp!.toStringAsFixed(1)}°C — النطاق 15 إلى 32');
+    }
+    if (r.soilTemp != null && (r.soilTemp! > 35 || r.soilTemp! < 12)) {
+      _notify('soilTemp', 'حرارة التربة خارج النطاق', '${r.soilTemp!.toStringAsFixed(1)}°C');
+    }
+    if (healthScore < 60) {
+      _notify('health', 'صحة النباتات ضعيفة', 'درجة الصحة $healthScore/100 — راجع المؤشرات');
+    }
   }
 
   Future<void> _loadPrefs() async {
@@ -225,6 +294,7 @@ class _HomePageState extends State<HomePage> {
               images.insert(0, u);
               if (images.length > 12) images.removeLast();
             });
+            if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة (تصوير تلقائي)');
           }
         } catch (_) {}
       } else {
@@ -269,6 +339,7 @@ class _HomePageState extends State<HomePage> {
         r.water = (d['water_level'] as num?)?.toDouble() ?? r.water;
         r.online = true;
         r.ts = DateTime.now();
+        _checkAlerts();
         hist.add({
           't': DateTime.now().millisecondsSinceEpoch,
           'soil': r.soil,
@@ -543,6 +614,21 @@ class _HomePageState extends State<HomePage> {
   Widget _live() {
     final lowTank = r.water != null && r.water! < 1;
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (banner != null)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: kGreen.withValues(alpha: .12),
+              border: Border.all(color: kGreen),
+              borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Icon(Icons.notifications_active, color: kGreen),
+            const SizedBox(width: 8),
+            Expanded(child: Text(banner!, style: const TextStyle(fontSize: 12))),
+            IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => banner = null)),
+          ]),
+        ),
       if (lowTank)
         Container(
           margin: const EdgeInsets.only(bottom: 10),
