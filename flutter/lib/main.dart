@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
@@ -73,13 +74,26 @@ class _HomePageState extends State<HomePage> {
   final List<String> log = [];
 
   BluetoothDevice? bleDev;
-  BluetoothCharacteristic? bleChar;
+  BluetoothCharacteristic? bleTx;   // notify (device -> phone)
+  BluetoothCharacteristic? bleRx;   // write  (phone -> device)
   String bleState = 'مش متصل';
+  String lastAck = '';
+  bool gwOnline = false;
+  final List<Map<String, dynamic>> _queue = [];   // أوامر مستنية الرجوع أونلاين (حد أقصى 10)
+  int _seq = 0;
+  Timer? _phoneTimer;
+
+  // Nordic UART — نفس UUIDs اللي في CONTRACT.md والجيت واي
+  static const String kSvc = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  static const String kTxUuid = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  static const String kRxUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 
   @override
   void initState() {
     super.initState();
     _loadPrefs();
+    // الموبايل عقدة: ينشر حالته على topic phone كل دقيقة
+    _phoneTimer = Timer.periodic(const Duration(seconds: 60), (_) => _publishPhone());
   }
 
   Future<void> _loadPrefs() async {
@@ -114,7 +128,17 @@ class _HomePageState extends State<HomePage> {
       c.subscribe(_topic('sensors'), MqttQos.atLeastOnce);
       c.subscribe(_topic('state'), MqttQos.atLeastOnce);
       c.subscribe(_topic('status'), MqttQos.atLeastOnce);
-      _publish('get', {'req': 'all', 'src': 'app'});
+      c.subscribe(_topic('ack'), MqttQos.atLeastOnce);
+      c.subscribe(_topic('image'), MqttQos.atLeastOnce);
+      c.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
+      _publishPhone();
+      for (final q in List<Map<String, dynamic>>.from(_queue)) {
+        _publish('cmd', q);
+      }
+      if (_queue.isNotEmpty) {
+        _log('بعت ${_queue.length} أمر من الطابور');
+        _queue.clear();
+      }
     };
     c.onDisconnected = () => setState(() => mqState = 'انقطع');
     c.updates!.listen((List<MqttReceivedMessage<MqttMessage>> msgs) {
@@ -123,29 +147,15 @@ class _HomePageState extends State<HomePage> {
       final txt = MqttPublishPayload.bytesToStringAsString(payload.payload.message);
       final leaf = m.topic.split('/').last;
       _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
-      setState(() {
-        if (leaf == 'status') {
-          r.online = txt.toLowerCase().contains('online');
-        } else {
-          try {
-            final data = jsonDecode(txt) as Map<String, dynamic>;
-            if (leaf == 'sensors') {
-              r.soil = (data['soil_moisture'] as num?)?.toDouble();
-              r.temp = (data['temperature'] as num?)?.toDouble();
-              r.hum = (data['humidity'] as num?)?.toDouble();
-              r.light = (data['light'] as num?)?.toDouble();
-              r.water = (data['water_level'] as num?)?.toDouble();
-              r.online = true;
-              r.ts = DateTime.now();
-            } else if (leaf == 'state') {
-              r.pump = data['pump'] == true;
-              r.fan = data['fan'] == true;
-              r.lightOn = data['light'] == true;
-              r.mode = (data['mode'] ?? r.mode).toString();
-            }
-          } catch (_) {}
-        }
-      });
+      if (m.topic.contains('/gw/')) {
+        setState(() => gwOnline = txt.toLowerCase().contains('online'));
+      } else if (leaf == 'status') {
+        setState(() => r.online = txt.toLowerCase().contains('online'));
+      } else {
+        try {
+          _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
+        } catch (_) {}
+      }
     });
     try {
       await c.connect();
@@ -162,13 +172,72 @@ class _HomePageState extends State<HomePage> {
     c.publishMessage(_topic(leaf), MqttQos.atLeastOnce, b.payload!);
   }
 
+  String _newId() => 'c${DateTime.now().millisecondsSinceEpoch}${_seq++ % 1000}';
+
   void _cmd(String device, bool on) {
-    r.pump = device == 'pump' ? on : r.pump;
-    r.fan = device == 'fan' ? on : r.fan;
-    r.lightOn = device == 'light' ? on : r.lightOn;
-    _publish('cmd', {'device': device, 'action': on ? 'ON' : 'OFF', 'src': 'app'});
-    _log('cmd: $device ${on ? "ON" : "OFF"}');
+    _sendCmd({'id': _newId(), 'device': device, 'action': on ? 'ON' : 'OFF'});
+  }
+
+  void _setMode(String mode) {
+    _sendCmd({'id': _newId(), 'set': 'mode', 'value': mode});
+  }
+
+  void _capture() => _sendCmd({'id': _newId(), 'set': 'capture'});
+
+  bool get _mqOnline => mq?.connectionStatus?.state == MqttConnectionState.connected;
+
+  void _sendCmd(Map<String, dynamic> cmd) {
+    if (_mqOnline) {
+      _publish('cmd', cmd);
+    } else if (bleRx != null) {
+      _bleSendCmd(cmd);
+    } else {
+      if (_queue.length < 10) _queue.add(cmd);
+      _log('في الطابور (${_queue.length}): ${cmd['device'] ?? cmd['set']}');
+      setState(() {});
+      return;
+    }
+    _log('cmd: ${cmd['device'] ?? cmd['set']} ${cmd['action'] ?? cmd['value'] ?? ''}');
     setState(() {});
+  }
+
+  void _publishPhone() {
+    // الحقول battery/charging/net/distance_m محتاجة plugins (battery_plus/connectivity_plus)
+    // لسه ما اتضافتش — بننشر المتاح بس ونكتب الباقي null (صدق في التقرير)
+    _publish('phone', {
+      'battery': null,
+      'charging': null,
+      'net': _mqOnline ? 'wifi' : 'none',
+      'distance_m': null,
+      'ts': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  void _apply(String t, Map<String, dynamic> d) {
+    setState(() {
+      if (t == 'sensors') {
+        r.soil = (d['soil_moisture'] as num?)?.toDouble() ?? r.soil;
+        r.temp = (d['temperature'] as num?)?.toDouble() ?? r.temp;
+        r.hum = (d['humidity'] as num?)?.toDouble() ?? r.hum;
+        r.light = (d['light'] as num?)?.toDouble() ?? r.light;
+        r.water = (d['water_level'] as num?)?.toDouble() ?? r.water;
+        r.online = true;
+        r.ts = DateTime.now();
+      } else if (t == 'state') {
+        r.pump = d['pump'] == 1 || d['pump'] == true;
+        r.fan = d['fan'] == 1 || d['fan'] == true;
+        r.lightOn = d['light'] == 1 || d['light'] == true;
+        r.mode = (d['mode'] ?? r.mode).toString();
+      } else if (t == 'ack') {
+        final ok = d['ok'] == true || d['ok'] == 1;
+        final reason = (d['reason'] ?? '').toString();
+        lastAck = ok
+            ? 'تم بنجاح${reason.isEmpty ? '' : ' ($reason)'}'
+            : 'مرفوض: ${reason.isEmpty ? 'خطأ' : reason}';
+        _log('ack: $lastAck');
+        if (d['id'] != null) _queue.removeWhere((c) => c['id'] == d['id']);
+      }
+    });
   }
 
   void _log(String s) {
@@ -204,34 +273,64 @@ class _HomePageState extends State<HomePage> {
       await d.connect();
       final services = await d.discoverServices();
       for (final s in services) {
+        if (s.uuid.toString().toLowerCase() != kSvc) continue;
         for (final c in s.characteristics) {
-          if (c.properties.notify) {
-            bleChar = c;
+          final u = c.uuid.toString().toLowerCase();
+          if (u == kTxUuid && c.properties.notify) {
+            bleTx = c;
             await c.setNotifyValue(true);
-            c.onValueReceived.listen((v) {
-              final txt = utf8.decode(v, allowMalformed: true);
-              _log('BLE: $txt');
-              try {
-                final data = jsonDecode(txt) as Map<String, dynamic>;
-                setState(() {
-                  r.soil = (data['soil_moisture'] as num?)?.toDouble() ?? r.soil;
-                  r.temp = (data['temperature'] as num?)?.toDouble() ?? r.temp;
-                  r.hum = (data['humidity'] as num?)?.toDouble() ?? r.hum;
-                  r.light = (data['light'] as num?)?.toDouble() ?? r.light;
-                  r.water = (data['water_level'] as num?)?.toDouble() ?? r.water;
-                  r.online = true;
-                  r.ts = DateTime.now();
-                });
-              } catch (_) {}
-            });
+            c.onValueReceived.listen(_onBleData);
+          } else if (u == kRxUuid) {
+            bleRx = c;
           }
         }
       }
+      if (bleTx == null || bleRx == null) {
+        setState(() => bleState = 'متصل بس مفيش Nordic UART service');
+        return;
+      }
       bleDev = d;
       setState(() => bleState = 'متصل بالبلوتوث');
+      _log('BLE: متصل بالجيت واي');
     } catch (e) {
       setState(() => bleState = 'فشل: $e');
     }
+  }
+
+  final StringBuffer _bleBuf = StringBuffer();
+
+  void _onBleData(List<int> v) {
+    _bleBuf.write(utf8.decode(v, allowMalformed: true));
+    var s = _bleBuf.toString();
+    var i = s.indexOf('\n');
+    while (i >= 0) {
+      final line = s.substring(0, i);
+      s = s.substring(i + 1);
+      if (line.trim().isNotEmpty) _handleFrame(line.trim());
+      i = s.indexOf('\n');
+    }
+    _bleBuf.clear();
+    _bleBuf.write(s);
+    if (s.length > 2048) _bleBuf.clear();   // إطار بايظ
+  }
+
+  void _handleFrame(String line) {
+    try {
+      final f = jsonDecode(line) as Map<String, dynamic>;
+      final t = f['t']?.toString() ?? '';
+      final d = (f['d'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+      _log('BLE $t: ${line.length > 80 ? line.substring(0, 80) : line}');
+      _apply(t, d);
+    } catch (_) {
+      _log('BLE: $line');
+    }
+  }
+
+  Future<void> _bleSendCmd(Map<String, dynamic> cmd) async {
+    final rx = bleRx;
+    if (rx == null) return;
+    final frame = '${jsonEncode({'t': 'cmd', 'd': cmd})}\n';
+    await rx.write(utf8.encode(frame), withoutResponse: false);
   }
 
   // ---------------- UI ----------------
@@ -302,11 +401,11 @@ class _HomePageState extends State<HomePage> {
       Row(children: [
         Expanded(child: _card('الرطوبة', f(r.hum), '%', Colors.lightBlueAccent)),
         const SizedBox(width: 10),
-        Expanded(child: _card('الإضاءة', f(r.light), 'lux', Colors.amberAccent)),
+        Expanded(child: _card('الإضاءة', r.light == null ? '--' : (r.light! >= 1 ? 'مضيء' : 'مظلم'), '', Colors.amberAccent)),
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _card('المياه', f(r.water), '%', Colors.blueAccent)),
+        Expanded(child: _card('المياه', r.water == null ? '--' : (r.water! >= 1 ? 'فيه مياه' : 'فاضي'), '', Colors.blueAccent)),
         const SizedBox(width: 10),
         Expanded(child: _card('الجهاز', r.online ? 'شغال' : 'فصل', '', r.online ? kGreen : Colors.redAccent)),
       ]),
@@ -345,9 +444,8 @@ class _HomePageState extends State<HomePage> {
           ],
           selected: {r.mode},
           onSelectionChanged: (s) {
-            r.mode = s.first;
-            _publish('cmd', {'set': 'mode', 'value': s.first, 'src': 'app'});
-            setState(() {});
+            _setMode(s.first);
+            setState(() => r.mode = s.first);
           },
         ),
       ]),
@@ -358,6 +456,22 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 10),
       Text('في الوضع التلقائي الجهاز بيقرر لوحده؛ الأوامر اليدوية محتاجة تحويل الوضع ليدوي.',
           style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+      const SizedBox(height: 12),
+      if (lastAck.isNotEmpty)
+        Text(lastAck, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12)),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _capture,
+          icon: const Icon(Icons.photo_camera),
+          label: const Text('صورة من كاميرا ESP32-CAM'),
+        ),
+      ),
+      if (_queue.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('${_queue.length} أمر مستني الاتصال', style: TextStyle(color: Colors.orange.shade300, fontSize: 12)),
+      ],
     ]);
   }
 
@@ -423,4 +537,4 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
     ]);
   }
-}
+                                }
