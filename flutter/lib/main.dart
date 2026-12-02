@@ -91,8 +91,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int tab = 0;
   String dev = 'hakimgrow-01';
-  String host = 'broker.hivemq.com';
-  int port = 8884;
+  String host = 'broker.emqx.io';
+  int port = 8084;   // WebSocket Secure (WSS) على broker.emqx.io
   String fbKey = '';
   String fbProject = '';
 
@@ -1190,30 +1190,14 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 12),
       _box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('الاتصال', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('بلوتوث (BLE) — المسار الأساسي (الموبايل ↔ ESP32-CAM ↔ ESP-NOW ↔ العقدة)', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          TextField(
-              decoration: const InputDecoration(labelText: 'معرّف الجهاز'),
-              controller: TextEditingController(text: dev),
-              onChanged: (v) => dev = v.trim()),
-          TextField(
-              decoration: const InputDecoration(labelText: 'عنوان البروكر'),
-              controller: TextEditingController(text: host),
-              onChanged: (v) => host = v.trim()),
-          TextField(
-              decoration: const InputDecoration(labelText: 'منفذ WebSocket'),
-              keyboardType: TextInputType.number,
-              controller: TextEditingController(text: '$port'),
-              onChanged: (v) => port = int.tryParse(v) ?? port),
+          Text(bleState, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12)),
           const SizedBox(height: 8),
           SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                  onPressed: () async {
-                    await _savePrefs();
-                    await _connectMqtt();
-                  },
-                  child: const Text('حفظ وإعادة الاتصال'))),
+              child: FilledButton.icon(
+                  onPressed: _bleScan, icon: const Icon(Icons.bluetooth_searching), label: const Text('دوّر على ESP32-CAM'))),
         ]),
       ),
       const SizedBox(height: 12),
@@ -1247,20 +1231,36 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 12),
       _box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('بلوتوث (BLE) — المسار الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('الاتصال (MQTT — المسار البعيد)', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Text(bleState, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12)),
+          TextField(
+              decoration: const InputDecoration(labelText: 'معرّف الجهاز'),
+              controller: TextEditingController(text: dev),
+              onChanged: (v) => dev = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'عنوان البروكر'),
+              controller: TextEditingController(text: host),
+              onChanged: (v) => host = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'منفذ WebSocket'),
+              keyboardType: TextInputType.number,
+              controller: TextEditingController(text: '$port'),
+              onChanged: (v) => port = int.tryParse(v) ?? port),
           const SizedBox(height: 8),
           SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                  onPressed: _bleScan, icon: const Icon(Icons.bluetooth_searching), label: const Text('دوّر على ESP32-CAM'))),
+              child: FilledButton(
+                  onPressed: () async {
+                    await _savePrefs();
+                    await _connectMqtt();
+                  },
+                  child: const Text('حفظ وإعادة الاتصال'))),
         ]),
       ),
       const SizedBox(height: 12),
       _box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Firebase (اختياري)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Firebase (أساسي — الحساب وبيانات النباتات وسجل الصور)', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextField(
               decoration: const InputDecoration(labelText: 'API key'),
