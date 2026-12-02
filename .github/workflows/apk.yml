@@ -47,9 +47,33 @@ jobs:
           fi
           echo "--- patched gradle ---"
           grep -n -e desugar -e compileOptions -e "^dependencies" "$F"
+      - name: Add INTERNET permission to the release manifest
+        working-directory: flutter
+        run: |
+          F=android/app/src/main/AndroidManifest.xml
+          echo "--- manifest before ---"
+          grep -n "uses-permission\|<application" "$F" || true
+          if ! grep -q 'android.permission.INTERNET' "$F"; then
+            sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' "$F"
+          fi
+          echo "--- manifest after ---"
+          grep -n 'INTERNET' "$F"
+
       - name: Build APK (release, per ABI)
         working-directory: flutter
         run: flutter build apk --release --split-per-abi
+      - name: Verify INTERNET permission is inside the APK
+        working-directory: flutter
+        run: |
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          unzip -p "$APK" AndroidManifest.xml > /tmp/am.bin
+          if strings -e l /tmp/am.bin | grep -q 'android.permission.INTERNET'; then
+            echo "OK: android.permission.INTERNET is present in the built APK"
+          else
+            echo "FAIL: android.permission.INTERNET is missing from the built APK"
+            exit 1
+          fi
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
