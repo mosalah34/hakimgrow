@@ -8,6 +8,9 @@ on:
       - '.github/workflows/apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,8 +32,16 @@ jobs:
       - name: Build APK
         working-directory: flutter
         run: flutter build apk --debug
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: hakimgrow-apk
           path: flutter/build/app/outputs/flutter-apk/app-debug.apk
+      - name: Publish public release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: HakimGrow APK (latest build)
+          body: Debug APK built automatically by GitHub Actions from the flutter/ folder. Install with "unknown sources" allowed.
+          files: flutter/build/app/outputs/flutter-apk/app-debug.apk
+          token: ${{ secrets.GITHUB_TOKEN }}
