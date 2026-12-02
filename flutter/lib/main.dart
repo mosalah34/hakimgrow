@@ -106,7 +106,7 @@ class _HomePageState extends State<HomePage> {
     final c = MqttServerClient.withPort(host, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', port);
     c.useWebSocket = true;
     c.secure = true;
-    c.logging = false;
+    c.logging(on: false);
     c.keepAlivePeriod = 30;
     c.websocketProtocols = MqttClientConstants.protocolsSingleDefault;
     c.onConnected = () {
@@ -159,7 +159,7 @@ class _HomePageState extends State<HomePage> {
     final c = mq;
     if (c == null || c.connectionStatus?.state != MqttConnectionState.connected) return;
     final b = MqttClientPayloadBuilder()..addString(jsonEncode(msg));
-    c.publishMessage(_topic(leaf), MqttQos.atLeastOnce, b);
+    c.publishMessage(_topic(leaf), MqttQos.atLeastOnce, b.payload!);
   }
 
   void _cmd(String device, bool on) {
