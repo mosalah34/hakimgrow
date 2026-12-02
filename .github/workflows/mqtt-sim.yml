@@ -14,7 +14,7 @@ jobs:
         run: pip install paho-mqtt==2.2.0
       - name: Publish sensors, state and acks until 12:00 EET
         env:
-          STOP_UTC: "2026-12-02T10:00:00Z"
+          STOP_UTC: "2026-12-02T12:00:00Z"
         run: |
           cat > /tmp/sim.py <<'PY'
           import json, math, time, ssl, datetime, os
@@ -22,7 +22,7 @@ jobs:
 
           HOST, PORT, PATH = "broker.emqx.io", 8084, "/mqtt"
           DEV = "hakimgrow-01"
-          STOP = datetime.datetime.strptime(os.environ.get("STOP_UTC", "2026-12-02T10:00:00Z"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+          STOP = datetime.datetime.strptime(os.environ.get("STOP_UTC", "2026-12-02T12:00:00Z"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
 
           def topic(leaf):
               return "hakimgrow/%s/%s" % (DEV, leaf)
