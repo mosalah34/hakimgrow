@@ -1,0 +1,21 @@
+{
+  "name": "HakimGrow — المزرعة الذكية",
+  "short_name": "HakimGrow",
+  "description": "متابعة حساسات المزرعة والتحكم في المضخة والمروحة والإضاءة من الموبايل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08130e",
+  "theme_color": "#0b1f16",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
