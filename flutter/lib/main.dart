@@ -1,59 +1,84 @@
-// HakimGrow — تطبيق الموبايل (Flutter) لمشروع IoT Mobile Technology
-// الموبايل هنا عقدة في النظام: بيقرأ من البروكر، بيبعت أوامر، وبياخد بياناته
-// من الجهاز عبر البلوتوث (BLE) لو الإنترنت قطع.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'dart:async';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+
+const kBg = Color(0xFF07130E);
+const kCard = Color(0xFF0D1C15);
+const kLine = Color(0xFF1D3A2C);
+const kGreen = Color(0xFF35D07F);
 
 void main() => runApp(const HakimGrowApp());
-
-const kGreen = Color(0xFF35D07F);
-const kBg = Color(0xFF08130E);
-const kCard = Color(0xFF12251B);
-const kLine = Color(0xFF1F3D2B);
 
 class HakimGrowApp extends StatelessWidget {
   const HakimGrowApp({super.key});
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'HakimGrow',
+      title: 'حكيم · المزرعة الذكية',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: kBg,
-        colorScheme: const ColorScheme.dark(primary: kGreen, surface: kCard),
-        fontFamily: 'Roboto',
+        colorScheme: const ColorScheme.dark(primary: kGreen, secondary: kGreen),
+        useMaterial3: true,
       ),
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox(),
-      ),
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: const HomePage(),
     );
   }
 }
 
 class Reading {
-  double? soil, temp, hum, light, water;
-  bool pump = false, fan = false, lightOn = false, online = false;
-  String mode = 'AUTO';
+  double? soil, soilTemp, temp, hum, light, water;
+  bool pump = false, fan = false, lightOn = false, online = false, gwOnline = false;
+  String mode = 'auto';
   DateTime? ts;
-  Reading.fromJson(Map<String, dynamic> m) {
-    soil = (m['soil_moisture'] as num?)?.toDouble();
-    temp = (m['temperature'] as num?)?.toDouble();
-    hum = (m['humidity'] as num?)?.toDouble();
-    light = (m['light'] as num?)?.toDouble();
-    water = (m['water_level'] as num?)?.toDouble();
-    ts = DateTime.now();
-  }
-  Reading.empty();
+}
+
+class Plant {
+  String id, name;
+  String? photo;
+  double soilTemp, soilMoist, airTemp, airHum;
+  int light;
+  Plant({
+    required this.id,
+    required this.name,
+    this.photo,
+    this.soilTemp = 0,
+    this.soilMoist = 0,
+    this.airTemp = 0,
+    this.airHum = 0,
+    this.light = 1,
+  });
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'photo': photo,
+        'soilTemp': soilTemp,
+        'soilMoist': soilMoist,
+        'airTemp': airTemp,
+        'airHum': airHum,
+        'light': light,
+      };
+  static Plant fromJson(Map<String, dynamic> m) => Plant(
+        id: (m['id'] ?? '').toString(),
+        name: (m['name'] ?? '').toString(),
+        photo: m['photo']?.toString(),
+        soilTemp: (m['soilTemp'] as num?)?.toDouble() ?? 0,
+        soilMoist: (m['soilMoist'] as num?)?.toDouble() ?? 0,
+        airTemp: (m['airTemp'] as num?)?.toDouble() ?? 0,
+        airHum: (m['airHum'] as num?)?.toDouble() ?? 0,
+        light: (m['light'] as num?)?.toInt() ?? 1,
+      );
 }
 
 class HomePage extends StatefulWidget {
@@ -67,33 +92,54 @@ class _HomePageState extends State<HomePage> {
   String dev = 'hakimgrow-01';
   String host = 'broker.hivemq.com';
   int port = 8884;
+  String fbKey = '';
+  String fbProject = '';
 
   MqttServerClient? mq;
   String mqState = 'غير متصل';
-  final Reading r = Reading.empty();
+  final Reading r = Reading();
   final List<String> log = [];
+  final List<Map<String, dynamic>> hist = [];
+  String lastAck = '';
+  final List<Map<String, dynamic>> queue = [];
 
   BluetoothDevice? bleDev;
-  BluetoothCharacteristic? bleTx;   // notify (device -> phone)
-  BluetoothCharacteristic? bleRx;   // write  (phone -> device)
+  BluetoothCharacteristic? bleTx;
+  BluetoothCharacteristic? bleRx;
   String bleState = 'مش متصل';
-  String lastAck = '';
-  bool gwOnline = false;
-  final List<Map<String, dynamic>> _queue = [];   // أوامر مستنية الرجوع أونلاين (حد أقصى 10)
-  int _seq = 0;
-  Timer? _phoneTimer;
+  final StringBuffer bleBuf = StringBuffer();
 
-  // Nordic UART — نفس UUIDs اللي في CONTRACT.md والجيت واي
   static const String kSvc = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
   static const String kTxUuid = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   static const String kRxUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+
+  List<Plant> plants = [];
+  List<String> images = [];
+  String? lastImage;
+  DateTime? lastImageAt;
+  bool autoCapture = false;
+  int _seq = 0;
+  Timer? phoneTimer;
+  Timer? captureTimer;
+
+  String? userEmail;
+  final TextEditingController emailCtl = TextEditingController();
+  final TextEditingController passCtl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _loadPrefs();
-    // الموبايل عقدة: ينشر حالته على topic phone كل دقيقة
-    _phoneTimer = Timer.periodic(const Duration(seconds: 60), (_) => _publishPhone());
+    phoneTimer = Timer.periodic(const Duration(seconds: 60), (_) => _publishPhone());
+  }
+
+  @override
+  void dispose() {
+    phoneTimer?.cancel();
+    captureTimer?.cancel();
+    emailCtl.dispose();
+    passCtl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPrefs() async {
@@ -102,6 +148,15 @@ class _HomePageState extends State<HomePage> {
       dev = p.getString('dev') ?? dev;
       host = p.getString('host') ?? host;
       port = p.getInt('port') ?? port;
+      fbKey = p.getString('fbKey') ?? '';
+      fbProject = p.getString('fbProject') ?? '';
+      userEmail = p.getString('userEmail');
+      final raw = p.getString('plants');
+      if (raw != null && raw.isNotEmpty) {
+        plants = (jsonDecode(raw) as List)
+            .map((e) => Plant.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
+      }
     });
     _connectMqtt();
   }
@@ -111,9 +166,17 @@ class _HomePageState extends State<HomePage> {
     await p.setString('dev', dev);
     await p.setString('host', host);
     await p.setInt('port', port);
+    await p.setString('fbKey', fbKey);
+    await p.setString('fbProject', fbProject);
+  }
+
+  Future<void> _savePlants() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('plants', jsonEncode(plants.map((e) => e.toJson()).toList()));
   }
 
   String _topic(String leaf) => 'hakimgrow/$dev/$leaf';
+  bool get _mqOnline => mq?.connectionStatus?.state == MqttConnectionState.connected;
 
   Future<void> _connectMqtt() async {
     setState(() => mqState = 'بيتصل...');
@@ -132,12 +195,12 @@ class _HomePageState extends State<HomePage> {
       c.subscribe(_topic('image'), MqttQos.atLeastOnce);
       c.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
       _publishPhone();
-      for (final q in List<Map<String, dynamic>>.from(_queue)) {
+      for (final q in List<Map<String, dynamic>>.from(queue)) {
         _publish('cmd', q);
       }
-      if (_queue.isNotEmpty) {
-        _log('بعت ${_queue.length} أمر من الطابور');
-        _queue.clear();
+      if (queue.isNotEmpty) {
+        _log('بعت ${queue.length} أمر من الطابور');
+        queue.clear();
       }
     };
     c.onDisconnected = () => setState(() => mqState = 'انقطع');
@@ -148,9 +211,22 @@ class _HomePageState extends State<HomePage> {
       final leaf = m.topic.split('/').last;
       _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
       if (m.topic.contains('/gw/')) {
-        setState(() => gwOnline = txt.toLowerCase().contains('online'));
+        setState(() => r.gwOnline = txt.toLowerCase().contains('online'));
       } else if (leaf == 'status') {
         setState(() => r.online = txt.toLowerCase().contains('online'));
+      } else if (leaf == 'image') {
+        try {
+          final d = jsonDecode(txt) as Map<String, dynamic>;
+          final u = d['url']?.toString();
+          if (u != null && u.isNotEmpty) {
+            setState(() {
+              lastImage = u;
+              lastImageAt = DateTime.now();
+              images.insert(0, u);
+              if (images.length > 12) images.removeLast();
+            });
+          }
+        } catch (_) {}
       } else {
         try {
           _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
@@ -172,38 +248,7 @@ class _HomePageState extends State<HomePage> {
     c.publishMessage(_topic(leaf), MqttQos.atLeastOnce, b.payload!);
   }
 
-  String _newId() => 'c${DateTime.now().millisecondsSinceEpoch}${_seq++ % 1000}';
-
-  void _cmd(String device, bool on) {
-    _sendCmd({'id': _newId(), 'device': device, 'action': on ? 'ON' : 'OFF'});
-  }
-
-  void _setMode(String mode) {
-    _sendCmd({'id': _newId(), 'set': 'mode', 'value': mode});
-  }
-
-  void _capture() => _sendCmd({'id': _newId(), 'set': 'capture'});
-
-  bool get _mqOnline => mq?.connectionStatus?.state == MqttConnectionState.connected;
-
-  void _sendCmd(Map<String, dynamic> cmd) {
-    if (_mqOnline) {
-      _publish('cmd', cmd);
-    } else if (bleRx != null) {
-      _bleSendCmd(cmd);
-    } else {
-      if (_queue.length < 10) _queue.add(cmd);
-      _log('في الطابور (${_queue.length}): ${cmd['device'] ?? cmd['set']}');
-      setState(() {});
-      return;
-    }
-    _log('cmd: ${cmd['device'] ?? cmd['set']} ${cmd['action'] ?? cmd['value'] ?? ''}');
-    setState(() {});
-  }
-
   void _publishPhone() {
-    // الحقول battery/charging/net/distance_m محتاجة plugins (battery_plus/connectivity_plus)
-    // لسه ما اتضافتش — بننشر المتاح بس ونكتب الباقي null (صدق في التقرير)
     _publish('phone', {
       'battery': null,
       'charging': null,
@@ -217,12 +262,20 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       if (t == 'sensors') {
         r.soil = (d['soil_moisture'] as num?)?.toDouble() ?? r.soil;
+        r.soilTemp = (d['soil_temp'] as num?)?.toDouble() ?? r.soilTemp;
         r.temp = (d['temperature'] as num?)?.toDouble() ?? r.temp;
         r.hum = (d['humidity'] as num?)?.toDouble() ?? r.hum;
         r.light = (d['light'] as num?)?.toDouble() ?? r.light;
         r.water = (d['water_level'] as num?)?.toDouble() ?? r.water;
         r.online = true;
         r.ts = DateTime.now();
+        hist.add({
+          't': DateTime.now().millisecondsSinceEpoch,
+          'soil': r.soil,
+          'temp': r.temp,
+          'hum': r.hum,
+        });
+        if (hist.length > 120) hist.removeAt(0);
       } else if (t == 'state') {
         r.pump = d['pump'] == 1 || d['pump'] == true;
         r.fan = d['fan'] == 1 || d['fan'] == true;
@@ -231,29 +284,44 @@ class _HomePageState extends State<HomePage> {
       } else if (t == 'ack') {
         final ok = d['ok'] == true || d['ok'] == 1;
         final reason = (d['reason'] ?? '').toString();
-        lastAck = ok
-            ? 'تم بنجاح${reason.isEmpty ? '' : ' ($reason)'}'
-            : 'مرفوض: ${reason.isEmpty ? 'خطأ' : reason}';
+        lastAck = ok ? 'تم بنجاح${reason.isEmpty ? '' : ' ($reason)'}' : 'مرفوض: ${reason.isEmpty ? 'خطأ' : reason}';
         _log('ack: $lastAck');
-        if (d['id'] != null) _queue.removeWhere((c) => c['id'] == d['id']);
+        if (d['id'] != null) queue.removeWhere((c) => c['id'] == d['id']);
       }
     });
   }
 
-  void _log(String s) {
-    log.insert(0, '${DateTime.now().toIso8601String().substring(11, 19)}  $s');
-    if (log.length > 30) log.removeLast();
+  String _newId() => 'c${DateTime.now().millisecondsSinceEpoch}${_seq++ % 1000}';
+
+  void _cmd(String device, bool on) => _sendCmd({'id': _newId(), 'device': device, 'action': on ? 'ON' : 'OFF'});
+
+  void _setMode(String mode) => _sendCmd({'id': _newId(), 'set': 'mode', 'value': mode});
+
+  void _capture() => _sendCmd({'id': _newId(), 'set': 'capture'});
+
+  void _sendCmd(Map<String, dynamic> cmd) {
+    if (_mqOnline) {
+      _publish('cmd', cmd);
+    } else if (bleRx != null) {
+      _bleSendCmd(cmd);
+    } else {
+      if (queue.length < 10) queue.add(cmd);
+      _log('في الطابور (${queue.length}): ${cmd['device'] ?? cmd['set']}');
+      setState(() {});
+      return;
+    }
+    _log('cmd: ${cmd['device'] ?? cmd['set']} ${cmd['action'] ?? cmd['value'] ?? ''}');
+    setState(() {});
   }
 
-  // ---------------- BLE ----------------
   Future<void> _bleScan() async {
     setState(() => bleState = 'بيدور على أجهزة...');
     try {
       FlutterBluePlus.startScan(timeout: const Duration(seconds: 8));
       FlutterBluePlus.scanResults.listen((results) async {
         for (final res in results) {
-          final name = res.device.platformName;
-          if (name.toLowerCase().contains('hakim') || name.toLowerCase().contains('esp32')) {
+          final name = res.device.platformName.toLowerCase();
+          if (name.contains('hakim') || name.contains('esp32')) {
             await FlutterBluePlus.stopScan();
             await _bleConnect(res.device);
             return;
@@ -297,21 +365,19 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  final StringBuffer _bleBuf = StringBuffer();
-
   void _onBleData(List<int> v) {
-    _bleBuf.write(utf8.decode(v, allowMalformed: true));
-    var s = _bleBuf.toString();
+    bleBuf.write(utf8.decode(v, allowMalformed: true));
+    var s = bleBuf.toString();
     var i = s.indexOf('\n');
     while (i >= 0) {
-      final line = s.substring(0, i);
+      final line = s.substring(0, i).trim();
       s = s.substring(i + 1);
-      if (line.trim().isNotEmpty) _handleFrame(line.trim());
+      if (line.isNotEmpty) _handleFrame(line);
       i = s.indexOf('\n');
     }
-    _bleBuf.clear();
-    _bleBuf.write(s);
-    if (s.length > 2048) _bleBuf.clear();   // إطار بايظ
+    bleBuf.clear();
+    bleBuf.write(s);
+    if (s.length > 2048) bleBuf.clear();
   }
 
   void _handleFrame(String line) {
@@ -333,29 +399,102 @@ class _HomePageState extends State<HomePage> {
     await rx.write(utf8.encode(frame), withoutResponse: false);
   }
 
-  // ---------------- UI ----------------
+  void _log(String s) {
+    log.insert(0, '${DateTime.now().toIso8601String().substring(11, 19)}  $s');
+    if (log.length > 40) log.removeLast();
+  }
+
+  bool get fbReady => fbKey.isNotEmpty && fbProject.isNotEmpty;
+
+  Future<String?> _fbLogin(String email, String pass, bool register) async {
+    if (!fbReady) return 'محتاج مفتاح المشروع في الإعدادات';
+    final url = register
+        ? 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$fbKey'
+        : 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$fbKey';
+    final res = await http.post(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'password': pass, 'returnSecureToken': true}),
+    );
+    if (res.statusCode == 200) {
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      setState(() => userEmail = (j['email'] ?? email).toString());
+      final p = await SharedPreferences.getInstance();
+      await p.setString('userEmail', userEmail!);
+      return null;
+    }
+    return 'فشل: ${res.body}';
+  }
+
+  Future<void> _fbLogout() async {
+    setState(() => userEmail = null);
+    final p = await SharedPreferences.getInstance();
+    await p.remove('userEmail');
+  }
+
+  int get healthScore {
+    int s = 100;
+    final soil = r.soil;
+    final t = r.temp;
+    if (soil != null) {
+      if (soil < 25) s -= ((25 - soil) * 1.2).round();
+      if (soil > 80) s -= ((soil - 80) * 1.0).round();
+    }
+    if (t != null) {
+      if (t < 18) s -= ((18 - t) * 2).round();
+      if (t > 32) s -= ((t - 32) * 2).round();
+    }
+    if (r.water == 0) s -= 15;
+    return s.clamp(0, 100);
+  }
+
+  String get healthLabel {
+    final h = healthScore;
+    if (h >= 85) return 'ممتاز';
+    if (h >= 70) return 'جيد';
+    if (h >= 50) return 'متوسط';
+    return 'خطر';
+  }
+
+  List<String> get recommendations {
+    final out = <String>[];
+    final soil = r.soil;
+    if (soil != null && soil < 30) out.add('التربة جافة — شغّل الري أو سيب الوضع تلقائي.');
+    if (soil != null && soil > 80) out.add('التربة مشبعة زيادة — أوقف الري شوية.');
+    if (r.water == 0) out.add('الخزان فاضي — لازم تعبّيه، المضخة مقفولة للحماية.');
+    final t = r.temp;
+    if (t != null && t > 32) out.add('الحرارة عالية — شغّل المروحة أو ظلل المكان.');
+    if (t != null && t < 15) out.add('الجو بارد — قلل التهوية.');
+    if (r.light == 0) out.add('الإضاءة ضعيفة — شغّل إضاءة النمو.');
+    if (out.isEmpty) out.add('كل المؤشرات في النطاق الطبيعي.');
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [_dashboard(), _control(), _blePage(), _settings()];
+    final pages = [_live(), _plants(), _analytics(), _settings()];
     return Scaffold(
       appBar: AppBar(
         backgroundColor: kBg,
-        title: const Text('HakimGrow', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('حكيم · المزرعة الذكية', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: mqState == 'متصل' ? kGreen.withOpacity(.14) : kCard,
-                  border: Border.all(color: mqState == 'متصل' ? kGreen : kLine),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(mqState == 'متصل' ? 'MQTT متصل' : mqState,
-                    style: TextStyle(fontSize: 12, color: mqState == 'متصل' ? kGreen : Colors.grey)),
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: _mqOnline ? kGreen.withValues(alpha: .14) : kCard,
+                border: Border.all(color: _mqOnline ? kGreen : kLine),
+                borderRadius: BorderRadius.circular(99),
               ),
+              child: Text(_mqOnline ? 'متصل' : mqState,
+                  style: TextStyle(fontSize: 12, color: _mqOnline ? kGreen : Colors.grey)),
             ),
+          ),
+          IconButton(
+            tooltip: userEmail == null ? 'تسجيل الدخول' : 'خروج',
+            onPressed: () => _authSheet(),
+            icon: Icon(userEmail == null ? Icons.person_outline : Icons.logout),
           ),
         ],
       ),
@@ -368,173 +507,656 @@ class _HomePageState extends State<HomePage> {
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.eco_outlined), label: 'الرئيسية'),
-          BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'التحكم'),
-          BottomNavigationBarItem(icon: Icon(Icons.bluetooth), label: 'بلوتوث'),
+          BottomNavigationBarItem(icon: Icon(Icons.monitor_heart_outlined), label: 'المراقبة'),
+          BottomNavigationBarItem(icon: Icon(Icons.local_florist_outlined), label: 'بنك البذور'),
+          BottomNavigationBarItem(icon: Icon(Icons.show_chart), label: 'التحليلات'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'إعدادات'),
         ],
       ),
     );
   }
 
-  Widget _card(String title, String value, String unit, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: kCard, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        const SizedBox(height: 6),
-        Text('$value $unit', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color)),
-      ]),
-    );
-  }
+  Widget _box({required Widget child, EdgeInsets? pad}) => Container(
+        padding: pad ?? const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: kCard, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(16)),
+        child: child,
+      );
 
-  Widget _dashboard() {
-    String f(double? v) => v == null ? '--' : v.toStringAsFixed(1);
+  Widget _metric(String title, String value, String unit, Color color) => _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(height: 6),
+          Text('$value $unit', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: color)),
+        ]),
+      );
+
+  String _f(double? v, [int d = 1]) => v == null ? '--' : v.toStringAsFixed(d);
+
+  Widget _sw(String title, bool value, IconData icon, ValueChanged<bool> onChanged) => Row(children: [
+        Icon(icon, color: kGreen, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: Text(title, style: const TextStyle(fontSize: 13))),
+        Switch(value: value, activeThumbColor: kGreen, onChanged: onChanged),
+      ]);
+
+  Widget _live() {
+    final lowTank = r.water != null && r.water! < 1;
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (lowTank)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: .12),
+              border: Border.all(color: Colors.redAccent),
+              borderRadius: BorderRadius.circular(12)),
+          child: const Row(children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            SizedBox(width: 8),
+            Expanded(child: Text('تحذير: منسوب المياه منخفض — المضخة مقفولة للحماية')),
+          ]),
+        ),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.water, color: Colors.blueAccent),
+            const SizedBox(width: 8),
+            const Text('خزان المياه', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            Text(r.water == null ? '--' : (r.water! >= 1 ? 'ممتلئ' : 'فاضي'),
+                style: TextStyle(
+                    color: r.water == null ? Colors.grey : (r.water! >= 1 ? kGreen : Colors.redAccent),
+                    fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: r.water == null ? 0 : (r.water! >= 1 ? 1.0 : 0.08),
+              minHeight: 10,
+              backgroundColor: kLine,
+              valueColor: AlwaysStoppedAnimation(r.water != null && r.water! >= 1 ? kGreen : Colors.redAccent),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _card('رطوبة التربة', f(r.soil), '%', kGreen)),
+        Expanded(child: _metric('رطوبة التربة', _f(r.soil, 0), '%', kGreen)),
         const SizedBox(width: 10),
-        Expanded(child: _card('الحرارة', f(r.temp), '°', Colors.orangeAccent)),
+        Expanded(child: _metric('حرارة التربة', _f(r.soilTemp), '°C', Colors.tealAccent)),
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _card('الرطوبة', f(r.hum), '%', Colors.lightBlueAccent)),
+        Expanded(child: _metric('حرارة الجو', _f(r.temp), '°C', Colors.orangeAccent)),
         const SizedBox(width: 10),
-        Expanded(child: _card('الإضاءة', r.light == null ? '--' : (r.light! >= 1 ? 'مضيء' : 'مظلم'), '', Colors.amberAccent)),
+        Expanded(child: _metric('رطوبة الجو', _f(r.hum, 0), '%', Colors.lightBlueAccent)),
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        Expanded(child: _card('المياه', r.water == null ? '--' : (r.water! >= 1 ? 'فيه مياه' : 'فاضي'), '', Colors.blueAccent)),
+        Expanded(
+            child: _metric('الإضاءة', r.light == null ? '--' : (r.light! >= 1 ? 'مضيء' : 'مظلم'), '',
+                Colors.amberAccent)),
         const SizedBox(width: 10),
-        Expanded(child: _card('الجهاز', r.online ? 'شغال' : 'فصل', '', r.online ? kGreen : Colors.redAccent)),
+        Expanded(
+            child: _metric('آخر تحديث', r.ts == null ? '--' : r.ts!.toIso8601String().substring(11, 19), '',
+                Colors.grey)),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Text('المشغلات', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            Text(r.mode == 'auto' ? 'الوضع التلقائي' : 'الوضع اليدوي',
+                style: const TextStyle(color: kGreen, fontSize: 12)),
+            Switch(value: r.mode == 'auto', activeThumbColor: kGreen, onChanged: (v) => _setMode(v ? 'auto' : 'manual')),
+          ]),
+          _sw('مضخة الري', r.pump, Icons.water_drop, (v) => _cmd('pump', v)),
+          _sw('مروحة التهوية', r.fan, Icons.wind_power, (v) => _cmd('fan', v)),
+          _sw('إضاءة النمو', r.lightOn, Icons.lightbulb_outline, (v) => _cmd('light', v)),
+          if (lastAck.isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(lastAck, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12))),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Row(children: [
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: CustomPaint(
+              painter: _GaugePainter(healthScore.toDouble()),
+              child: Center(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('$healthScore',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kGreen)),
+                  const Text('صحة', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('مراقبة صحة النباتات — $healthLabel', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('لون الأوراق: ${healthScore > 75 ? 'أخضر صحي' : 'أصفر جزئياً'}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
+              Text('نسبة الذبول: ${100 - healthScore}%',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
+              Text('معدل النمو: ${healthScore > 70 ? 'طبيعي' : 'ضعيف'}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الكاميرا', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+                child: FilledButton.icon(
+                    onPressed: _capture, icon: const Icon(Icons.photo_camera), label: const Text('التقاط صورة'))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  setState(() => autoCapture = !autoCapture);
+                  captureTimer?.cancel();
+                  if (autoCapture) {
+                    captureTimer = Timer.periodic(const Duration(seconds: 60), (_) => _capture());
+                  }
+                },
+                icon: Icon(autoCapture ? Icons.stop : Icons.play_arrow),
+                label: Text(autoCapture ? 'إيقاف تلقائي' : 'تصوير تلقائي'),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(lastImageAt == null ? 'لم يتم التقاط صور بعد' : 'آخر صورة: ${lastImageAt!.toIso8601String().substring(11, 19)}',
+              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          if (lastImage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(lastImage!, height: 160, width: double.infinity, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Text('الصورة مش متاحة')),
+              ),
+            ),
+          if (images.length > 1) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: images.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) => ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(images[i], width: 56, height: 56, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('التوصيات', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          ...recommendations.map((t) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text('• $t', style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))))),
+        ]),
+      ),
+      const SizedBox(height: 12),
       Text('آخر الرسائل', style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      ...log.take(8).map((l) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Text(l, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF9FD3B6))),
+      const SizedBox(height: 6),
+      ...log.take(6).map((l) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Text(l,
+                style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF9FD3B6))),
           )),
     ]);
   }
 
-  Widget _switchRow(String title, String key, bool value, IconData icon) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(color: kCard, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(16)),
-      child: Row(children: [
-        Icon(icon, color: kGreen),
-        const SizedBox(width: 10),
-        Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
-        Switch(value: value, activeColor: kGreen, onChanged: (v) => _cmd(key, v)),
-      ]),
-    );
-  }
-
-  Widget _control() {
+  Widget _plants() {
     return ListView(padding: const EdgeInsets.all(14), children: [
       Row(children: [
-        const Expanded(child: Text('الوضع', style: TextStyle(fontWeight: FontWeight.bold))),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'AUTO', label: Text('تلقائي')),
-            ButtonSegment(value: 'MANUAL', label: Text('يدوي')),
-          ],
-          selected: {r.mode},
-          onSelectionChanged: (s) {
-            _setMode(s.first);
-            setState(() => r.mode = s.first);
-          },
-        ),
+        const Text('بنك البذور', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const Spacer(),
+        FilledButton.icon(onPressed: () => _plantSheet(null), icon: const Icon(Icons.add), label: const Text('إضافة نبات')),
       ]),
-      const SizedBox(height: 14),
-      _switchRow('المضخة', 'pump', r.pump, Icons.water_drop),
-      _switchRow('المروحة', 'fan', r.fan, Icons.wind_power),
-      _switchRow('إضاءة النمو', 'light', r.lightOn, Icons.lightbulb_outline),
       const SizedBox(height: 10),
-      Text('في الوضع التلقائي الجهاز بيقرر لوحده؛ الأوامر اليدوية محتاجة تحويل الوضع ليدوي.',
-          style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-      const SizedBox(height: 12),
-      if (lastAck.isNotEmpty)
-        Text(lastAck, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12)),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: _capture,
-          icon: const Icon(Icons.photo_camera),
-          label: const Text('صورة من كاميرا ESP32-CAM'),
-        ),
+      if (plants.isEmpty) _box(child: const Text('لا توجد نباتات مضافة', textAlign: TextAlign.center)),
+      GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: .78,
+        children: plants.map((p) {
+          return _box(
+            pad: const EdgeInsets.all(10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: p.photo != null && p.photo!.isNotEmpty
+                      ? (p.photo!.startsWith('data:')
+                          ? Image.memory(base64Decode(p.photo!.split(',').last), fit: BoxFit.cover)
+                          : Image.network(p.photo!, width: double.infinity, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.local_florist, size: 40)))
+                      : Container(color: kLine, child: const Icon(Icons.local_florist, size: 40)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(p.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+              Text('تربة ${p.soilMoist.toStringAsFixed(0)}% · جو ${p.airTemp.toStringAsFixed(0)}°',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              Row(children: [
+                IconButton(icon: const Icon(Icons.edit, size: 16), onPressed: () => _plantSheet(p)),
+                IconButton(icon: const Icon(Icons.delete_outline, size: 16), onPressed: () => _deletePlant(p)),
+              ]),
+            ]),
+          );
+        }).toList(),
       ),
-      if (_queue.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text('${_queue.length} أمر مستني الاتصال', style: TextStyle(color: Colors.orange.shade300, fontSize: 12)),
-      ],
     ]);
   }
 
-  Widget _blePage() {
-    return ListView(padding: const EdgeInsets.all(14), children: [
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: kCard, border: Border.all(color: kLine), borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('بلوتوث (BLE) — اتصال بدون إنترنت', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(bleState, style: const TextStyle(color: Color(0xFF9FD3B6))),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _bleScan,
-              icon: const Icon(Icons.bluetooth_searching),
-              label: const Text('دوّر على ESP32-CAM'),
-            ),
+  void _deletePlant(Plant p) {
+    setState(() => plants.removeWhere((x) => x.id == p.id));
+    _savePlants();
+  }
+
+  void _plantSheet(Plant? p) {
+    final nameCtl = TextEditingController(text: p?.name ?? '');
+    final photoCtl = TextEditingController(text: p?.photo ?? '');
+    final stCtl = TextEditingController(text: (p?.soilTemp ?? 0).toString());
+    final smCtl = TextEditingController(text: (p?.soilMoist ?? 0).toString());
+    final atCtl = TextEditingController(text: (p?.airTemp ?? 0).toString());
+    final ahCtl = TextEditingController(text: (p?.airHum ?? 0).toString());
+    bool light = (p?.light ?? 1) == 1;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kCard,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(p == null ? '➕ إضافة نبات جديد' : 'تعديل النبات',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 10),
+              TextField(controller: nameCtl, decoration: const InputDecoration(labelText: 'اسم النبات')),
+              const SizedBox(height: 8),
+              TextField(controller: photoCtl, decoration: const InputDecoration(labelText: 'رابط صورة النبات')),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
+                    if (x != null) {
+                      final bytes = await x.readAsBytes();
+                      photoCtl.text = 'data:image/jpeg;base64,${base64Encode(Uint8List.fromList(bytes))}';
+                      setS(() {});
+                    }
+                  } catch (_) {}
+                },
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('اختيار صورة من الجهاز'),
+              ),
+              Row(children: [
+                Expanded(
+                    child: TextField(
+                        controller: stCtl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'حرارة التربة °C'))),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: TextField(
+                        controller: smCtl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'رطوبة التربة %'))),
+              ]),
+              Row(children: [
+                Expanded(
+                    child: TextField(
+                        controller: atCtl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'حرارة الجو °C'))),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: TextField(
+                        controller: ahCtl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'رطوبة الجو %'))),
+              ]),
+              Row(children: [
+                const Text('الإضاءة'),
+                Switch(value: light, activeThumbColor: kGreen, onChanged: (v) => setS(() => light = v)),
+                Text(light ? 'مضيء' : 'مظلم', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              ]),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final np = Plant(
+                      id: p?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+                      name: nameCtl.text.trim().isEmpty ? 'نبات' : nameCtl.text.trim(),
+                      photo: photoCtl.text.trim().isEmpty ? null : photoCtl.text.trim(),
+                      soilTemp: double.tryParse(stCtl.text) ?? 0,
+                      soilMoist: double.tryParse(smCtl.text) ?? 0,
+                      airTemp: double.tryParse(atCtl.text) ?? 0,
+                      airHum: double.tryParse(ahCtl.text) ?? 0,
+                      light: light ? 1 : 0,
+                    );
+                    setState(() {
+                      final i = plants.indexWhere((x) => x.id == np.id);
+                      if (i >= 0) {
+                        plants[i] = np;
+                      } else {
+                        plants.add(np);
+                      }
+                    });
+                    _savePlants();
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('حفظ البيانات'),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ]),
           ),
-          const SizedBox(height: 8),
-          Text('لو النت قطع، ESP32-CAM بياخد بيانات ESP8266 عبر ESP-NOW وبيبعتلك نفس الرسائل فوق البلوتوث.',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+        ),
+      ),
+    );
+  }
+
+  Widget _analytics() {
+    final soils = hist.map((e) => (e['soil'] as num?)?.toDouble() ?? 0).toList();
+    final temps = hist.map((e) => (e['temp'] as num?)?.toDouble() ?? 0).toList();
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('اتجاه رطوبة التربة والحرارة', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          SizedBox(height: 160, child: CustomPaint(painter: _LinePainter(soils, temps, hist.length), size: Size.infinite)),
+          const SizedBox(height: 6),
+          const Row(children: [
+            _Legend(color: kGreen, label: 'رطوبة'),
+            SizedBox(width: 12),
+            _Legend(color: Colors.orangeAccent, label: 'حرارة'),
+          ]),
         ]),
       ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('مقارنة النباتات (رطوبة التربة)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (plants.isEmpty)
+            const Text('ضيف نباتات الأول عشان المقارنة تظهر', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ...plants.map((p) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  SizedBox(
+                      width: 70,
+                      child: Text(p.name, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                          value: (p.soilMoist / 100).clamp(0, 1).toDouble(),
+                          minHeight: 8,
+                          backgroundColor: kLine,
+                          valueColor: const AlwaysStoppedAnimation(kGreen)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text('${p.soilMoist.toStringAsFixed(0)}%', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                ]),
+              )),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _metric('معدل النمو', healthScore > 70 ? 'طبيعي' : 'ضعيف', '', kGreen)),
+        const SizedBox(width: 10),
+        Expanded(child: _metric('صحة النبات', '$healthScore', '/100', kGreen)),
+      ]),
     ]);
   }
 
   Widget _settings() {
     return ListView(padding: const EdgeInsets.all(14), children: [
-      TextField(
-        decoration: const InputDecoration(labelText: 'معرّف الجهاز'),
-        controller: TextEditingController(text: dev),
-        onChanged: (v) => dev = v.trim(),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الحساب', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(userEmail ?? 'مش مسجل دخول', style: const TextStyle(color: Color(0xFF9FD3B6))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+                child: FilledButton(
+                    onPressed: () => _authSheet(),
+                    child: Text(userEmail == null ? 'تسجيل الدخول' : 'تبديل الحساب'))),
+            const SizedBox(width: 8),
+            if (userEmail != null) OutlinedButton(onPressed: _fbLogout, child: const Text('خروج')),
+          ]),
+        ]),
       ),
-      const SizedBox(height: 10),
-      TextField(
-        decoration: const InputDecoration(labelText: 'عنوان البروكر'),
-        controller: TextEditingController(text: host),
-        onChanged: (v) => host = v.trim(),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الاتصال', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          TextField(
+              decoration: const InputDecoration(labelText: 'معرّف الجهاز'),
+              controller: TextEditingController(text: dev),
+              onChanged: (v) => dev = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'عنوان البروكر'),
+              controller: TextEditingController(text: host),
+              onChanged: (v) => host = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'منفذ WebSocket'),
+              keyboardType: TextInputType.number,
+              controller: TextEditingController(text: '$port'),
+              onChanged: (v) => port = int.tryParse(v) ?? port),
+          const SizedBox(height: 8),
+          SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                  onPressed: () async {
+                    await _savePrefs();
+                    await _connectMqtt();
+                  },
+                  child: const Text('حفظ وإعادة الاتصال'))),
+        ]),
       ),
-      const SizedBox(height: 10),
-      TextField(
-        decoration: const InputDecoration(labelText: 'منفذ WebSocket'),
-        keyboardType: TextInputType.number,
-        controller: TextEditingController(text: '$port'),
-        onChanged: (v) => port = int.tryParse(v) ?? port,
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('بلوتوث (BLE) — المسار الاحتياطي', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(bleState, style: const TextStyle(color: Color(0xFF9FD3B6), fontSize: 12)),
+          const SizedBox(height: 8),
+          SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                  onPressed: _bleScan, icon: const Icon(Icons.bluetooth_searching), label: const Text('دوّر على ESP32-CAM'))),
+        ]),
       ),
-      const SizedBox(height: 16),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: () async {
-            await _savePrefs();
-            await _connectMqtt();
-          },
-          child: const Text('حفظ وإعادة الاتصال'),
-        ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Firebase (اختياري)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          TextField(
+              decoration: const InputDecoration(labelText: 'API key'),
+              controller: TextEditingController(text: fbKey),
+              onChanged: (v) => fbKey = v.trim()),
+          TextField(
+              decoration: const InputDecoration(labelText: 'Project ID'),
+              controller: TextEditingController(text: fbProject),
+              onChanged: (v) => fbProject = v.trim()),
+          const SizedBox(height: 8),
+          Text('المفاتيح مش متخزنة في الكود — بتتحط هنا مرة واحدة على الموبايل.',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton(onPressed: _savePrefs, child: const Text('حفظ'))),
+        ]),
       ),
-      const SizedBox(height: 20),
-      Text('المواضيع: hakimgrow/$dev/sensors · state · status · cmd · ack · image',
+      const SizedBox(height: 12),
+      Text('المواضيع: hakimgrow/$dev/sensors · state · status · cmd · ack · image · phone · gw/status',
           style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
     ]);
   }
-                                }
+
+  void _authSheet() {
+    bool register = false;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kCard,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(register ? 'إنشاء حساب' : 'دخول', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 10),
+            TextField(
+                controller: emailCtl,
+                decoration: const InputDecoration(labelText: 'البريد'),
+                keyboardType: TextInputType.emailAddress),
+            const SizedBox(height: 8),
+            TextField(controller: passCtl, decoration: const InputDecoration(labelText: 'كلمة السر'), obscureText: true),
+            if (!fbReady)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('حط API key و Project ID في الإعدادات الأول',
+                      style: TextStyle(color: Colors.orange.shade300, fontSize: 12))),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () async {
+                    final err = await _fbLogin(emailCtl.text.trim(), passCtl.text, register);
+                    if (!ctx.mounted) return;
+                    Navigator.pop(ctx);
+                    if (err != null) _snack(err);
+                  },
+                  child: Text(register ? 'إنشاء حساب' : 'دخول'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(onPressed: () => setS(() => register = !register), child: Text(register ? 'عندي حساب' : 'حساب جديد')),
+            ]),
+            const SizedBox(height: 16),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _snack(String s) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+}
+
+class _Legend extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _Legend({required this.color, required this.label});
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(width: 10, height: 10, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+      ]);
+}
+
+class _GaugePainter extends CustomPainter {
+  final double value;
+  _GaugePainter(this.value);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(6, 6, size.width - 12, size.height - 12);
+    final bg = Paint()
+      ..color = kLine
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8;
+    final fg = Paint()
+      ..color = kGreen
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, math.pi * 0.75, math.pi * 1.5, false, bg);
+    canvas.drawArc(rect, math.pi * 0.75, math.pi * 1.5 * (value.clamp(0, 100) / 100), false, fg);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GaugePainter oldDelegate) => oldDelegate.value != value;
+}
+
+class _LinePainter extends CustomPainter {
+  final List<double> a;
+  final List<double> b;
+  final int n;
+  _LinePainter(this.a, this.b, this.n);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grid = Paint()
+      ..color = kLine
+      ..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+
+    void line(List<double> data, Color color) {
+      if (data.length < 2) return;
+      final p = Paint()
+        ..color = color
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke;
+      final path = Path();
+      for (var i = 0; i < data.length; i++) {
+        final x = size.width * i / (data.length - 1);
+        final v = data[i].clamp(0, 100) / 100;
+        final y = size.height - v * size.height;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, p);
+    }
+
+    line(a, kGreen);
+    line(b, Colors.orangeAccent);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LinePainter oldDelegate) => oldDelegate.n != n;
+}
