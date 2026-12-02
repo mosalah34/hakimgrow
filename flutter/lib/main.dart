@@ -103,7 +103,7 @@ class _HomePageState extends State<HomePage> {
   String mqEndpoint = '';
   String mqErr = '';
   final List<String> mqAttempts = [];
-  static const String kAppVersion = '1.7.0 (7)';
+  static const String kAppVersion = '1.8.0 (8)';
   final Reading r = Reading();
   final List<String> log = [];
   final List<Map<String, dynamic>> hist = [];
@@ -433,6 +433,45 @@ class _HomePageState extends State<HomePage> {
     return 'wss://$t:$p/mqtt';
   }
 
+  /// مستمع الرسائل بيتركّب بعد نجاح الاتصال بس: c.updates بيرجع null قبل connect()
+  /// لأن subscriptionsManager بيتعمل جوه connect، و c.updates! كان بيرمي TypeError
+  /// بيقتل _connectMqtt قبل ما أي socket يتفتح.
+  void _attachMqUpdates(MqttServerClient c) {
+    final up = c.updates;
+    if (up == null) return;
+    up.listen((List<MqttReceivedMessage<MqttMessage>> msgs) {
+      final m = msgs.first;
+      final payload = m.payload as MqttPublishMessage;
+      final txt = MqttPublishPayload.bytesToStringAsString(payload.payload.message);
+      final leaf = m.topic.split('/').last;
+      _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
+      if (m.topic.contains('/gw/')) {
+        setState(() => r.gwOnline = txt.toLowerCase().contains('online'));
+      } else if (leaf == 'status') {
+        setState(() => r.online = txt.toLowerCase().contains('online'));
+      } else if (leaf == 'image') {
+        try {
+          final d = jsonDecode(txt) as Map<String, dynamic>;
+          final u = d['url']?.toString();
+          if (u != null && u.isNotEmpty) {
+            setState(() {
+              lastImage = u;
+              lastImageUrl = u;
+              lastImageAt = DateTime.now();
+              images.insert(0, u);
+              if (images.length > 12) images.removeLast();
+            });
+            if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة (تصوير تلقائي)');
+          }
+        } catch (_) {}
+      } else {
+        try {
+          _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
+        } catch (_) {}
+      }
+    });
+  }
+
   Future<void> _connectMqtt() async {
     try {
       mq?.disconnect();
@@ -445,85 +484,66 @@ class _HomePageState extends State<HomePage> {
     }
     mqErr = '';
     mqEndpoint = '';
-    setState(() => mqAttempts.clear());
+    setState(() {
+      mqAttempts.clear();
+      mqState = 'بيبدأ';
+    });
     for (var i = 0; i < cands.length; i++) {
       final ep = cands[i];
-      setState(() => mqState = 'بيتصل ${i + 1}/${cands.length}');
-      // maxConnectionAttempts: 1 — وإلا المكتبة بتعيد المحاولة جوه نفس الاتصال
-      // وتقعد تنتظر من غير ما ترجع، فالطابور ما بيوصلش للبروكر اللي بعده.
-      final c = MqttServerClient.withPort(
-          ep, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', _portOf(ep),
-          maxConnectionAttempts: 1);
-      // WebSocket مطلوب. مش بنحدد c.secure = true خالص: في mqtt_client العلامة دي
-      // بتلغي الـ WebSocket وتحوّل الاتصال لـ TCP+TLS عادي، والتشفير هنا جاي من
-      // scheme الـ wss:// نفسه.
-      c.useWebSocket = true;
-      c.logging(on: false);
-      c.keepAlivePeriod = 30;
-      c.connectTimeoutPeriod = 8000;
-      c.websocketProtocols = MqttClientConstants.protocolsSingleDefault;
-      c.onConnected = () {
-        setState(() {
-          mqState = 'متصل';
-          mqEndpoint = ep;
-        });
-        c.subscribe(_topic('sensors'), MqttQos.atLeastOnce);
-        c.subscribe(_topic('state'), MqttQos.atLeastOnce);
-        c.subscribe(_topic('status'), MqttQos.atLeastOnce);
-        c.subscribe(_topic('ack'), MqttQos.atLeastOnce);
-        c.subscribe(_topic('image'), MqttQos.atLeastOnce);
-        c.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
-        _publishPhone();
-        for (final q in List<Map<String, dynamic>>.from(queue)) {
-          _publish('cmd', q);
-        }
-        if (queue.isNotEmpty) {
-          _log('بعت ${queue.length} أمر من الطابور');
-          queue.clear();
-        }
-      };
-      c.onDisconnected = () => setState(() {
-            mqState = 'انقطع';
-            mqEndpoint = '';
-          });
-      c.updates!.listen((List<MqttReceivedMessage<MqttMessage>> msgs) {
-        final m = msgs.first;
-        final payload = m.payload as MqttPublishMessage;
-        final txt = MqttPublishPayload.bytesToStringAsString(payload.payload.message);
-        final leaf = m.topic.split('/').last;
-        _log('$leaf: ${txt.length > 90 ? txt.substring(0, 90) : txt}');
-        if (m.topic.contains('/gw/')) {
-          setState(() => r.gwOnline = txt.toLowerCase().contains('online'));
-        } else if (leaf == 'status') {
-          setState(() => r.online = txt.toLowerCase().contains('online'));
-        } else if (leaf == 'image') {
-          try {
-            final d = jsonDecode(txt) as Map<String, dynamic>;
-            final u = d['url']?.toString();
-            if (u != null && u.isNotEmpty) {
-              setState(() {
-                lastImage = u;
-                lastImageUrl = u;
-                lastImageAt = DateTime.now();
-                images.insert(0, u);
-                if (images.length > 12) images.removeLast();
-              });
-              if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة (تصوير تلقائي)');
-            }
-          } catch (_) {}
-        } else {
-          try {
-            _apply(leaf, jsonDecode(txt) as Map<String, dynamic>);
-          } catch (_) {}
-        }
+      // الحالة بتتكتب قبل المحاولة وبعدها، فالمحاولة اللي علّقت بتبان علّقت.
+      setState(() {
+        mqState = 'بيتصل ${i + 1}/${cands.length}';
+        mqAttempts.add('${i + 1}) $ep … بيتصل');
       });
-      // مهلة صريحة 10 ثواني: WebSocket.connect جوه المكتبة مالوش timeout،
-      // فلو الاتصال علّق بيفضل مستني للأبد وما بيكملش للبروكر اللي بعده.
-      String outcome;
+      String outcome = 'فشل غير معروف';
+      MqttServerClient? c;
       try {
+        c = MqttServerClient.withPort(
+            ep, 'hgapp-${DateTime.now().millisecondsSinceEpoch}', _portOf(ep),
+            maxConnectionAttempts: 1);
+        final client = c;
+        c.useWebSocket = true;
+        c.logging(on: false);
+        c.keepAlivePeriod = 30;
+        c.connectTimeoutPeriod = 8000;
+        c.websocketProtocols = MqttClientConstants.protocolsSingleDefault;
+        var attached = false;
+        void attach() {
+          if (attached) return;
+          attached = true;
+          _attachMqUpdates(client);
+        }
+
+        c.onConnected = () {
+          setState(() {
+            mqState = 'متصل';
+            mqEndpoint = ep;
+          });
+          attach();
+          client.subscribe(_topic('sensors'), MqttQos.atLeastOnce);
+          client.subscribe(_topic('state'), MqttQos.atLeastOnce);
+          client.subscribe(_topic('status'), MqttQos.atLeastOnce);
+          client.subscribe(_topic('ack'), MqttQos.atLeastOnce);
+          client.subscribe(_topic('image'), MqttQos.atLeastOnce);
+          client.subscribe(_topic('gw/status'), MqttQos.atLeastOnce);
+          _publishPhone();
+          for (final q in List<Map<String, dynamic>>.from(queue)) {
+            _publish('cmd', q);
+          }
+          if (queue.isNotEmpty) {
+            _log('بعت ${queue.length} أمر من الطابور');
+            queue.clear();
+          }
+        };
+        c.onDisconnected = () => setState(() {
+              mqState = 'انقطع';
+              mqEndpoint = '';
+            });
+        // مهلة صريحة 10 ثواني: WebSocket.connect جوه المكتبة مالوش timeout خالص.
         await c.connect().timeout(const Duration(seconds: 10));
         if (c.connectionStatus?.state == MqttConnectionState.connected) {
           mq = c;
+          attach();
           setState(() {
             mqState = 'متصل';
             mqEndpoint = ep;
@@ -538,10 +558,14 @@ class _HomePageState extends State<HomePage> {
         outcome = e.toString();
       }
       mqErr = outcome;
-      setState(() => mqAttempts.add('$ep ← $outcome'));
+      setState(() {
+        mqAttempts.removeLast();
+        mqAttempts.add('${i + 1}) $ep ← $outcome');
+      });
       _log('فشل $ep: $outcome');
+      // مش بنستنى disconnect: ممكن يعلّق على عميل نصه مفتوح. بنرميه وخلاص.
       try {
-        c.disconnect();
+        c?.disconnect();
       } catch (_) {}
     }
     setState(() => mqState = 'فشل الاتصال');
