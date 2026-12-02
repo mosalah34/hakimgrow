@@ -103,7 +103,7 @@ class _HomePageState extends State<HomePage> {
   String mqEndpoint = '';
   String mqErr = '';
   final List<String> mqAttempts = [];
-  static const String kAppVersion = '1.8.0 (8)';
+  static const String kAppVersion = '1.9.0 (9)';
   final Reading r = Reading();
   final List<String> log = [];
   final List<Map<String, dynamic>> hist = [];
