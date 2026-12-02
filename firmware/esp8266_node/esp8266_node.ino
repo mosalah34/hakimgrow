@@ -14,6 +14,36 @@
 #include <DHT.h>
 #include "config.h"
 
+/* ------------------------------ WiFi مخزّن في الفلاش (BLE provisioning) ------------------------------ */
+#include <EEPROM.h>
+#define WIFI_MAGIC 0x48475731UL            /* "HGW1" */
+struct WifiCreds { uint32_t magic; char ssid[33]; char psk[65]; } creds;
+
+void loadWifiCreds() {
+  EEPROM.begin(512);
+  EEPROM.get(0, creds);
+  if (creds.magic != WIFI_MAGIC) {
+    memset(&creds, 0, sizeof(creds));
+    strncpy(creds.ssid, WIFI_SSID, sizeof(creds.ssid) - 1);
+    strncpy(creds.psk, WIFI_PASSWORD, sizeof(creds.psk) - 1);
+  }
+  EEPROM.end();
+}
+
+bool saveWifiCreds(const String& ssid, const String& psk) {
+  if (ssid.length() == 0 || ssid.length() > 32 || psk.length() > 64) return false;
+  EEPROM.begin(512);
+  creds.magic = WIFI_MAGIC;
+  memset(creds.ssid, 0, sizeof(creds.ssid));
+  memset(creds.psk, 0, sizeof(creds.psk));
+  strncpy(creds.ssid, ssid.c_str(), sizeof(creds.ssid) - 1);
+  strncpy(creds.psk, psk.c_str(), sizeof(creds.psk) - 1);
+  EEPROM.put(0, creds);
+  bool ok = EEPROM.commit();
+  EEPROM.end();
+  return ok;
+}
+
 /* ------------------------------ الدبابيس (Active LOW) ------------------------------ */
 #define SOIL_PIN   A0
 #define DHT_PIN    D4
@@ -175,6 +205,25 @@ void handleCommand(const char* raw) {
   if (alreadySeen(id)) { sendAck(id.c_str(), true, "duplicate"); return; }
 
   String set = jsonStr(s, "set");
+  if (set == "wifi") {
+    String ssid = jsonStr(s, "ssid");
+    String psk  = jsonStr(s, "psk");
+    if (ssid.length() == 0) { sendAck(id.c_str(), false, "no_ssid"); return; }
+    if (!saveWifiCreds(ssid, psk)) { sendAck(id.c_str(), false, "save_failed"); return; }
+    sendAck(id.c_str(), true, "wifi_saved");     /* الباكت ده بيرجع للجيت واي بـ ESP-NOW */
+    lcdLine(0, "WiFi new creds");
+    WiFi.disconnect();
+    WiFi.begin(creds.ssid, creds.psk);
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) { delay(300); yield(); }
+    if (WiFi.status() == WL_CONNECTED) {
+      sendAck(id.c_str(), true, "wifi_ok");
+      connectMqtt();
+    } else {
+      sendAck(id.c_str(), false, "wifi_fail");
+    }
+    return;
+  }
   if (set == "mode") {
     String v = jsonStr(s, "value");
     if (v == "auto") { autoMode = true; publishState(); sendAck(id.c_str(), true, ""); }
@@ -250,7 +299,7 @@ void onMqtt(char* topic, byte* payload, unsigned int len) {
 void connectWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(creds.ssid, creds.psk);   /* بيانات الشبكة المحفوظة (أو config.h لو مفيش) */
   lcdLine(0, "WiFi...");
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(300);
@@ -290,6 +339,7 @@ void setup() {
   snprintf(topicCmd,     sizeof(topicCmd),     "hakimgrow/%s/cmd",     DEVICE_ID);
   snprintf(topicAck,     sizeof(topicAck),     "hakimgrow/%s/ack",     DEVICE_ID);
 
+  loadWifiCreds();        /* اللي محفوظ من provisioning، وإلا config.h */
   connectWifi();
   espnowInit();
 
