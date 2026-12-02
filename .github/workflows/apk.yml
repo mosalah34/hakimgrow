@@ -29,19 +29,25 @@ jobs:
         run: |
           flutter create --project-name hakimgrow --platforms=android .
           flutter pub get
-      - name: Build APK
+      - name: Build APK (release, per ABI)
         working-directory: flutter
-        run: flutter build apk --debug
-      - name: Upload APK artifact
+        run: flutter build apk --release --split-per-abi
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: hakimgrow-apk
-          path: flutter/build/app/outputs/flutter-apk/app-debug.apk
+          path: flutter/build/app/outputs/flutter-apk/*.apk
       - name: Publish public release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: HakimGrow APK (latest build)
-          body: Debug APK built automatically by GitHub Actions from the flutter/ folder. Install with "unknown sources" allowed.
-          files: flutter/build/app/outputs/flutter-apk/app-debug.apk
+          body: |
+            APK built automatically by GitHub Actions from the flutter/ folder.
+            - app-arm64-v8a-release.apk  -> almost all modern phones (recommended)
+            - app-armeabi-v7a-release.apk -> older 32-bit phones
+            Install with "install unknown apps" allowed for your browser/file manager.
+          files: |
+            flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            flutter/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           token: ${{ secrets.GITHUB_TOKEN }}
