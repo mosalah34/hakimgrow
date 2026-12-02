@@ -10,6 +10,7 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:image_picker/image_picker.dart';
 
 const kBg = Color(0xFF07130E);
 const kCard = Color(0xFF0D1C15);
@@ -136,6 +137,7 @@ class _HomePageState extends State<HomePage> {
   bool offlineMode = false;
 
   final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
+  final ImagePicker _picker = ImagePicker();
   final Map<String, DateTime> _lastAlert = {};
   String? banner;
   Timer? bannerTimer;
@@ -406,6 +408,28 @@ class _HomePageState extends State<HomePage> {
   void _setMode(String mode) => _sendCmd({'id': _newId(), 'set': 'mode', 'value': mode});
 
   void _capture() => _sendCmd({'id': _newId(), 'set': 'capture'});
+
+  /// تصوير بكاميرا الموبايل نفسه — بديل لما كاميرا ESP32-CAM تفشل في الرفع.
+  Future<void> _phoneCapture() async {
+    try {
+      final x = await _picker.pickImage(
+          source: ImageSource.camera, maxWidth: 1024, maxHeight: 1024, imageQuality: 80);
+      if (x == null) return;
+      final bytes = await x.readAsBytes();
+      final uri = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      setState(() {
+        lastImage = uri;
+        lastImageAt = DateTime.now();
+        images.insert(0, uri);
+        if (images.length > 10) images.removeLast();
+      });
+      _notify('img', 'صورة من كاميرا الموبايل', 'اتحفظت في سجل الصور — بديل كاميرا الجيت واي');
+      _log('phone camera: ${bytes.length} bytes');
+    } catch (e) {
+      _log('camera error: $e');
+      _notify('img', 'كاميرا الموبايل مش متاحة', '$e');
+    }
+  }
 
   void _sendCmd(Map<String, dynamic> cmd) {
     if (_mqOnline) {
@@ -778,11 +802,26 @@ class _HomePageState extends State<HomePage> {
             const Spacer(),
             Text(r.mode == 'auto' ? 'الوضع التلقائي' : 'الوضع اليدوي',
                 style: const TextStyle(color: kGreen, fontSize: 12)),
-            Switch(value: r.mode == 'auto', activeThumbColor: kGreen, onChanged: (v) => _setMode(v ? 'auto' : 'manual')),
+            Switch(
+                value: r.mode == 'auto',
+                activeThumbColor: kGreen,
+                onChanged: (v) {
+                  setState(() => r.mode = v ? 'auto' : 'manual');
+                  _setMode(v ? 'auto' : 'manual');
+                }),
           ]),
-          _sw('مضخة الري', r.pump, Icons.water_drop, (v) => _cmd('pump', v)),
-          _sw('مروحة التهوية', r.fan, Icons.wind_power, (v) => _cmd('fan', v)),
-          _sw('إضاءة النمو', r.lightOn, Icons.lightbulb_outline, (v) => _cmd('light', v)),
+          _sw('مضخة الري', r.pump, Icons.water_drop, (v) {
+            setState(() => r.pump = v);
+            _cmd('pump', v);
+          }),
+          _sw('مروحة التهوية', r.fan, Icons.wind_power, (v) {
+            setState(() => r.fan = v);
+            _cmd('fan', v);
+          }),
+          _sw('إضاءة النمو', r.lightOn, Icons.lightbulb_outline, (v) {
+            setState(() => r.lightOn = v);
+            _cmd('light', v);
+          }),
           if (lastAck.isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -848,10 +887,17 @@ class _HomePageState extends State<HomePage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('الكاميرا', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
+          SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                  onPressed: _phoneCapture,
+                  icon: const Icon(Icons.add_a_photo),
+                  label: const Text('التقاط بكاميرا الموبايل'))),
+          const SizedBox(height: 8),
           Row(children: [
             Expanded(
                 child: FilledButton.icon(
-                    onPressed: _capture, icon: const Icon(Icons.photo_camera), label: const Text('التقاط صورة'))),
+                    onPressed: _capture, icon: const Icon(Icons.photo_camera), label: const Text('التقاط من الجيت واي'))),
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
@@ -875,8 +921,11 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.only(top: 8),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(lastImage!, height: 160, width: double.infinity, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Text('الصورة مش متاحة')),
+                child: lastImage!.startsWith('data:image')
+                    ? Image.memory(base64Decode(lastImage!.split(',').last),
+                        height: 160, width: double.infinity, fit: BoxFit.cover)
+                    : Image.network(lastImage!, height: 160, width: double.infinity, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Text('الصورة مش متاحة')),
               ),
             ),
           if (images.length > 1) ...[
