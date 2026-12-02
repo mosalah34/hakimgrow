@@ -94,7 +94,11 @@ void bleNotifyFrame(const char* type, const char* json) {
 }
 
 class RxCallbacks : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c) override {
+  /* نسختين من onWrite: NimBLE 1.x و 2.x — من غير override عشان تترجم على الاتنين */
+  void onWrite(NimBLECharacteristic* c) { handle(c); }
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) { handle(c); }
+
+  void handle(NimBLECharacteristic* c) {
     std::string v = c->getValue();
     if (v.empty()) return;
     String s(v.c_str());
@@ -115,7 +119,12 @@ class RxCallbacks : public NimBLECharacteristicCallbacks {
 };
 
 /* ------------------------------ ESP-NOW recv ------------------------------ */
+/* esp32 core 3.x/4.x بيستخدم esp_now_recv_info_t، و 2.x بيستخدم MAC خام */
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+void onEspNowRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
+#else
 void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
+#endif
   if (len < (int)sizeof(HgPacket)) return;
   const HgPacket* p = (const HgPacket*)data;
   char json[201];
