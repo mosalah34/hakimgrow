@@ -17,7 +17,7 @@
 /* ------------------------------ الدبابيس (Active LOW) ------------------------------ */
 #define SOIL_PIN   A0
 #define DHT_PIN    D4
-#define LDR_PIN    D3      /* رقمي: LOW = مضيء */
+#define LDR_PIN    3       /* D9/RX = GPIO3 (آمن للإقلاع). D3/GPIO0 كان بيوقف البورد لو الحساس مضيء وقت الباور */
 #define WATER_PIN  D5      /* INPUT_PULLUP: LOW = فيه مياه */
 #define PUMP_PIN   D0
 #define FAN_PIN    D7
@@ -215,9 +215,14 @@ void autoControl() {
   if (!fan && temperature >= TEMP_ON && now - lastFanChange > MIN_HOLD_MS) { fan = true; lastFanChange = now; applyOutputs(); }
   else if (fan && temperature <= TEMP_OFF && now - lastFanChange > MIN_HOLD_MS) { fan = false; lastFanChange = now; applyOutputs(); }
 
-  /* إضاءة النمو: تشتغل في الضلمة. أقل مدة 30 ثانية عشان ما تعملش وميض على الحساس */
-  if (!lightOn && lightLevel == 0 && now - lastLightChange > MIN_HOLD_MS) { lightOn = true; lastLightChange = now; applyOutputs(); publishState(); }
-  else if (lightOn && lightLevel == 1 && now - lastLightChange > MIN_HOLD_MS) { lightOn = false; lastLightChange = now; applyOutputs(); publishState(); }
+  /* إضاءة النمو: لمبة النمو نفسها بتنوّر الحساس (feedback).
+     الحل: dead band 120 ثانية — ممنوع أي تغيير في أول دقيقتين بعد أي تبديل،
+     وبعدها بس نقارن. كده مايحصلش وميض سريع، واللمبة ما تفصلش بسبب نورها هي. */
+  const unsigned long LIGHT_HOLD_MS = 120000;
+  if (now - lastLightChange > LIGHT_HOLD_MS) {
+    if (!lightOn && lightLevel == 0) { lightOn = true; lastLightChange = now; applyOutputs(); publishState(); }
+    else if (lightOn && lightLevel == 1 && !pump) { lightOn = false; lastLightChange = now; applyOutputs(); publishState(); }
+  }
 }
 
 /* ------------------------------ LCD ------------------------------ */
@@ -270,7 +275,7 @@ void setup() {
   pinMode(LIGHT_PIN, OUTPUT); digitalWrite(LIGHT_PIN, HIGH);
 
   Serial.begin(115200);
-  pinMode(LDR_PIN, INPUT_PULLUP);      /* D3 دبوس بوت: pull-up عشان ما يعطّلش الإقلاع */
+  pinMode(LDR_PIN, INPUT);             /* D9/GPIO3: مش دبوس بوت، مفيش خطر */
   pinMode(WATER_PIN, INPUT_PULLUP);
 
   Wire.begin(I2C_SDA, I2C_SCL);
