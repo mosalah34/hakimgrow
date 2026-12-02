@@ -153,6 +153,7 @@ class _HomePageState extends State<HomePage> {
   bool charging = false;
   double? lat, lon;
   double accel = 0;
+  int pumpRuns = 0;
   bool offlineMode = false;
 
   final FlutterLocalNotificationsPlugin _ln = FlutterLocalNotificationsPlugin();
@@ -612,7 +613,9 @@ class _HomePageState extends State<HomePage> {
         if (hist.length > 120) hist.removeAt(0);
         _saveHist();
       } else if (t == 'state') {
+        final wasPump = r.pump;
         r.pump = d['pump'] == 1 || d['pump'] == true;
+        if (!wasPump && r.pump) pumpRuns++;
         r.fan = d['fan'] == 1 || d['fan'] == true;
         r.lightOn = d['light'] == 1 || d['light'] == true;
         r.mode = (d['mode'] ?? r.mode).toString();
@@ -1298,27 +1301,6 @@ class _HomePageState extends State<HomePage> {
         ]),
       ),
       const SizedBox(height: 12),
-      _box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            Icon(Icons.smartphone, color: kGreen, size: 18),
-            SizedBox(width: 8),
-            Text('الموبايل كعقدة', style: TextStyle(fontWeight: FontWeight.bold)),
-          ]),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: _metric('البطارية', batLevel == null ? '--' : batLevel!.toStringAsFixed(0), '%', kGreen)),
-            const SizedBox(width: 10),
-            Expanded(child: _metric('الشحن', charging ? 'بيتشحن' : 'مش بيشحن', '', Colors.lightBlueAccent)),
-          ]),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: _metric('الحركة', accel.toStringAsFixed(1), 'm/s²', Colors.purpleAccent)),
-            const SizedBox(width: 10),
-            Expanded(child: _metric('الموقع', lat == null ? '--' : '${lat!.toStringAsFixed(3)},${lon!.toStringAsFixed(3)}', '', Colors.tealAccent)),
-          ]),
-        ]),
-      ),
       const SizedBox(height: 12),
       _box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1568,6 +1550,7 @@ class _HomePageState extends State<HomePage> {
   Widget _analytics() {
     final soils = hist.map((e) => (e['soil'] as num?)?.toDouble() ?? 0).toList();
     final temps = hist.map((e) => (e['temp'] as num?)?.toDouble() ?? 0).toList();
+    final hums = hist.map((e) => (e['hum'] as num?)?.toDouble() ?? 0).toList();
     String stat(List<double> v, String unit) {
       if (v.isEmpty) return '--';
       final mn = v.reduce(math.min);
@@ -1575,6 +1558,37 @@ class _HomePageState extends State<HomePage> {
       final avg = v.reduce((a, b) => a + b) / v.length;
       return 'أقل ${mn.toStringAsFixed(1)}$unit · متوسط ${avg.toStringAsFixed(1)}$unit · أعلى ${mx.toStringAsFixed(1)}$unit';
     }
+
+    double? avg(List<double> v) => v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+    final dry = soils.where((v) => v < 30).length;
+    final good = soils.where((v) => v >= 30 && v <= 70).length;
+    final wet = soils.where((v) => v > 70).length;
+
+    final byDay = <String, List<Map<String, dynamic>>>{};
+    for (final e in hist) {
+      final t = (e['t'] as num?)?.toInt();
+      if (t == null) continue;
+      final d = DateTime.fromMillisecondsSinceEpoch(t);
+      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      byDay.putIfAbsent(key, () => []).add(e);
+    }
+    final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    Widget ring(String label, bool on, IconData icon) => Column(children: [
+          SizedBox(
+              width: 62,
+              height: 62,
+              child: Stack(alignment: Alignment.center, children: [
+                CustomPaint(
+                    size: const Size(62, 62),
+                    painter: _RingPainter(on ? 1.0 : 0.02, on ? kGreen : Colors.grey)),
+                Icon(icon, size: 20, color: on ? kGreen : Colors.grey),
+              ])),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 11)),
+          Text(on ? 'شغال' : 'واقف',
+              style: TextStyle(fontSize: 10, color: on ? kGreen : Colors.grey)),
+        ]);
 
     return ListView(padding: const EdgeInsets.all(14), children: [
       _box(
@@ -1600,6 +1614,8 @@ class _HomePageState extends State<HomePage> {
               style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6))),
           Text('الحرارة: ${stat(temps, '°')}',
               style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6))),
+          Text('الرطوبة الجوية: ${stat(hums, '%')}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6))),
           if (hist.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -1608,6 +1624,102 @@ class _HomePageState extends State<HomePage> {
                   'القراءات بتتحفظ على الموبايل فبتفضل موجودة بعد ما تقفل التطبيق.',
                   style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
             ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('نبض كل حساس (آخر 120 قراءة)', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          _sparkRow('رطوبة التربة', soils, kGreen, '%'),
+          const SizedBox(height: 8),
+          _sparkRow('حرارة الجو', temps, Colors.orangeAccent, '°'),
+          const SizedBox(height: 8),
+          _sparkRow('الرطوبة الجوية', hums, Colors.lightBlueAccent, '%'),
+          if (hist.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('الخطوط دي بتبان أول ما توصل قراءات.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('توزيع رطوبة التربة', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Row(children: [
+            SizedBox(
+                width: 120,
+                height: 120,
+                child: Stack(alignment: Alignment.center, children: [
+                  CustomPaint(
+                      size: const Size(120, 120),
+                      painter: _DonutPainter(
+                          [dry.toDouble(), good.toDouble(), wet.toDouble()],
+                          [Colors.orangeAccent, kGreen, Colors.lightBlueAccent])),
+                  Text('${soils.isEmpty ? 0 : (good * 100 / soils.length).round()}%',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                ])),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _Legend(color: Colors.orangeAccent, label: 'جافة أقل من 30% — $dry قراءة'),
+              const SizedBox(height: 6),
+              _Legend(color: kGreen, label: 'مناسبة 30 إلى 70% — $good قراءة'),
+              const SizedBox(height: 6),
+              _Legend(color: Colors.lightBlueAccent, label: 'مشبعة فوق 70% — $wet قراءة'),
+              const SizedBox(height: 8),
+              Text(
+                  soils.isEmpty
+                      ? 'النسبة بتتحسب لما توصل قراءات.'
+                      : 'النسبة في النص = نصيب النطاق المناسب من قراءاتك.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+            ])),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('المشغّلات دلوقتي', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            ring('المضخة', r.pump, Icons.water_drop),
+            ring('المروحة', r.fan, Icons.air),
+            ring('الإضاءة', r.lightOn, Icons.wb_sunny_outlined),
+          ]),
+          const SizedBox(height: 10),
+          Text('مرات تشغيل المضخة في الجلسة دي: $pumpRuns',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B6))),
+          Text(
+              'حالة العقدة: ${r.online ? 'متصل' : 'مش متصل'} · الجيت واي: ${r.gwOnline ? 'متصل' : 'مش متصل'}',
+              style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ملخص يوم بيوم', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (days.isEmpty)
+            Text('مفيش أيام مسجلة لسه.', style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
+          ...days.take(5).map((d) {
+            final rows = byDay[d]!;
+            final sAvg = avg(rows.map((e) => (e['soil'] as num?)?.toDouble() ?? 0).toList());
+            final tAvg = avg(rows.map((e) => (e['temp'] as num?)?.toDouble() ?? 0).toList());
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                SizedBox(width: 88, child: Text(d, style: const TextStyle(fontSize: 11))),
+                Expanded(
+                    child: Text(
+                        '${rows.length} قراءة · رطوبة ${sAvg == null ? '--' : sAvg.toStringAsFixed(0)}% · حرارة ${tAvg == null ? '--' : tAvg.toStringAsFixed(1)}°',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B6)))),
+              ]),
+            );
+          }),
         ]),
       ),
       const SizedBox(height: 12),
@@ -1645,6 +1757,23 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(width: 10),
         Expanded(child: _metric('صحة النبات', '$healthScore', '/100', kGreen)),
       ]),
+    ]);
+  }
+
+  Widget _sparkRow(String label, List<double> v, Color color, String unit) {
+    final mn = v.isEmpty ? null : v.reduce(math.min);
+    final mx = v.isEmpty ? null : v.reduce(math.max);
+    return Row(children: [
+      SizedBox(width: 92, child: Text(label, style: const TextStyle(fontSize: 11))),
+      Expanded(
+        child: SizedBox(
+          height: 34,
+          child: CustomPaint(size: Size.infinite, painter: _SparkPainter(v, color)),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Text(v.isEmpty ? '--' : '${mn!.toStringAsFixed(0)}/${mx!.toStringAsFixed(0)}$unit',
+          style: const TextStyle(fontSize: 10, color: Colors.grey)),
     ]);
   }
 
@@ -1945,4 +2074,109 @@ class _LinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LinePainter oldDelegate) =>
       oldDelegate.n != n || oldDelegate.a.length != a.length || oldDelegate.b.length != b.length;
+}
+
+class _SparkPainter extends CustomPainter {
+  final List<double> v;
+  final Color color;
+  _SparkPainter(this.v, this.color);
+  @override
+  void paint(Canvas c, Size s) {
+    if (v.length < 2) return;
+    final mn = v.reduce(math.min);
+    final mx = v.reduce(math.max);
+    final rng = (mx - mn).abs() < 0.001 ? 1.0 : (mx - mn);
+    final path = Path();
+    for (var i = 0; i < v.length; i++) {
+      final x = s.width * i / (v.length - 1);
+      final y = s.height - ((v[i] - mn) / rng) * (s.height - 6) - 3;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    c.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter old) => old.v != v || old.color != color;
+}
+
+class _RingPainter extends CustomPainter {
+  final double value;
+  final Color color;
+  _RingPainter(this.value, this.color);
+  @override
+  void paint(Canvas c, Size s) {
+    final rect = Rect.fromLTWH(4, 4, s.width - 8, s.height - 8);
+    c.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi * 2,
+        false,
+        Paint()
+          ..color = kLine
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7);
+    c.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi * 2 * value.clamp(0.0, 1.0),
+        false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) => old.value != value || old.color != color;
+}
+
+class _DonutPainter extends CustomPainter {
+  final List<double> parts;
+  final List<Color> colors;
+  _DonutPainter(this.parts, this.colors);
+  @override
+  void paint(Canvas c, Size s) {
+    final total = parts.fold<double>(0, (a, b) => a + b);
+    final rect = Rect.fromLTWH(8, 8, s.width - 16, s.height - 16);
+    if (total <= 0) {
+      c.drawArc(
+          rect,
+          0,
+          math.pi * 2,
+          false,
+          Paint()
+            ..color = kLine
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 14);
+      return;
+    }
+    var start = -math.pi / 2;
+    for (var i = 0; i < parts.length; i++) {
+      final sweep = math.pi * 2 * parts[i] / total;
+      if (sweep <= 0) continue;
+      c.drawArc(
+          rect,
+          start,
+          sweep,
+          false,
+          Paint()
+            ..color = colors[i]
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 14);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter old) => old.parts != parts;
 }
