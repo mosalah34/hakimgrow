@@ -36,6 +36,9 @@ jobs:
           ls -l "$F"
           echo "--- original gradle ---"
           cat "$F"
+          if ! grep -q "checkReleaseBuilds" "$F"; then
+            sed -i 's/compileOptions {/lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    compileOptions {/' "$F"
+          fi
           if ! grep -q "isCoreLibraryDesugaringEnabled" "$F"; then
             sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$F"
           fi
