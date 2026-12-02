@@ -13,6 +13,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <DHT.h>
 #include "config.h"
+#include <WiFiClientSecure.h>
 
 /* ------------------------------ WiFi مخزّن في الفلاش (BLE provisioning) ------------------------------ */
 #include <EEPROM.h>
@@ -47,15 +48,15 @@ bool saveWifiCreds(const String& ssid, const String& psk) {
 /* ------------------------------ الدبابيس (Active LOW) ------------------------------ */
 #define SOIL_PIN   A0
 #define DHT_PIN    D4
-#define LDR_PIN    3       /* D9/RX = GPIO3 (آمن للإقلاع). D3/GPIO0 كان بيوقف البورد لو الحساس مضيء وقت الباور */
-#define WATER_PIN  D5      /* INPUT_PULLUP: LOW = فيه مياه */
+#define LDR_PIN    D5      /* GPIO14: آمن. مش D3 (GPIO0 بيوقف الإقلاع) ومش D9 (GPIO3 = RX بتاع السيريال) */
+#define WATER_PIN  D8      /* GPIO15: INPUT_PULLUP، LOW = فيه مياه (محتاج مقاومة 10k لـ GND على الهارد) */
 #define PUMP_PIN   D0
 #define FAN_PIN    D7
 #define LIGHT_PIN  D6
-#define I2C_SDA    D2
-#define I2C_SCL    D1
+#define I2C_SDA    D1
+#define I2C_SCL    D2
 
-DHT dht(DHT_PIN, DHT11);
+DHT dht(DHT_PIN, DHT_TYPE);
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 WiFiClient net;
 PubSubClient mqtt(net);
@@ -68,6 +69,12 @@ int   waterOk = 1;           /* 1 = فيه مياه */
 bool  pump = false, fan = false, lightOn = false;
 bool  autoMode = true;
 unsigned long tsMs = 0;
+
+/* DHT: عدّاد أخطاء + آخر قراءة صحيحة (متوّرث من السكتش القديم) */
+bool  dhtOk = false;
+int   dhtErrorCount = 0;
+float lastValidTemp = 25.0, lastValidHum = 50.0;
+unsigned long dhtLastGood = 0;
 
 char topicSensors[80], topicState[80], topicStatus[80], topicCmd[80], topicAck[80];
 uint8_t GW_MAC[6] = GATEWAY_MAC;
@@ -123,7 +130,19 @@ void readSensors() {
 
   float t = dht.readTemperature();
   float h = dht.readHumidity();
-  if (!isnan(t) && !isnan(h)) { temperature = t; humidity = h; }
+  if (!isnan(t) && !isnan(h)) {
+    temperature = t; humidity = h;
+    lastValidTemp = t; lastValidHum = h;
+    dhtErrorCount = 0; dhtOk = true; dhtLastGood = millis();
+  } else {
+    dhtErrorCount++; dhtOk = false;
+    if (dhtErrorCount <= 3) {              /* آخر قراءة صحيحة بدل ما ننشر أرقام غلط */
+      temperature = lastValidTemp; humidity = lastValidHum;
+    } else {
+      temperature = 25.0; humidity = 50.0; /* خطأ مستمر: قيم افتراضية معلّمة */
+    }
+    Serial.printf("DHT error %d (using %.1f/%.1f)\n", dhtErrorCount, temperature, humidity);
+  }
 
   lightLevel = (digitalRead(LDR_PIN) == LOW) ? 1 : 0;     /* 1 = مضيء */
   waterOk    = (digitalRead(WATER_PIN) == LOW) ? 1 : 0;   /* 1 = فيه مياه */
@@ -147,9 +166,9 @@ void setPump(bool on) {
 void publishSensors() {
   char buf[220];
   snprintf(buf, sizeof(buf),
-    "{\"soil_moisture\":%d,\"temperature\":%.1f,\"humidity\":%.1f,\"light\":%d,\"water_level\":%d,\"ts\":%lu}",
+    "{\"soil_moisture\":%d,\"temperature\":%.1f,\"humidity\":%.1f,\"light\":%d,\"water_level\":%d,\"dht_ok\":%s,\"ts\":%lu}",
     soil, isnan(temperature) ? 0.0 : temperature, isnan(humidity) ? 0.0 : humidity,
-    lightLevel, waterOk, (unsigned long)tsMs);
+    lightLevel, waterOk, dhtOk ? "true" : "false", (unsigned long)tsMs);
   mqtt.publish(topicSensors, buf, true);   /* QoS 0 + retained */
   espnowSend(1, buf);
 }
@@ -249,6 +268,7 @@ void handleCommand(const char* raw) {
 
   publishState();
   sendAck(id.c_str(), true, "");
+  showCommand(String(device) + (on ? "_ON" : "_OFF"), true);
 }
 
 /* ------------------------------ التحكم التلقائي (هيستيريسيس) ------------------------------ */
@@ -287,6 +307,31 @@ void showSensors() {
   lcdLine(1, String(pump ? "PUMP " : "     ") + (fan ? "FAN " : "    ") + (waterOk ? "W:ok" : "W:EMPTY"));
 }
 
+void showWelcome() {
+  lcd.clear();
+  lcdLine(0, "HakimGrow");
+  lcdLine(1, "ESP8266 Ready");
+}
+
+void showCommand(const String& cmd, bool ok) {
+  lcd.clear();
+  String c = cmd;
+  c.replace("_ON", " ON");
+  c.replace("_OFF", " OFF");
+  lcdLine(0, c);
+  lcdLine(1, ok ? "Executed OK" : "Failed!");
+  delay(1000);
+  showSensors();
+}
+
+void showConnection(bool connected) {
+  lcd.clear();
+  lcdLine(0, connected ? "Cloud OK" : "Connection Lost");
+  lcdLine(1, connected ? "ESP Connected" : "Retrying...");
+  delay(1500);
+  showSensors();
+}
+
 /* ------------------------------ MQTT ------------------------------ */
 void onMqtt(char* topic, byte* payload, unsigned int len) {
   if (String(topic) != String(topicCmd)) return;
@@ -316,6 +361,84 @@ void connectMqtt() {
   }
 }
 
+/* ------------------------------ Firestore mirror ------------------------------ */
+/* نفس الأرقام اللي بتروح MQTT بتروح Firestore كمان، عشان التطبيق والداشبورد يشوفوا نفس البيانات.
+   الدخول بحساب التطبيق (ايميل/باسورد) -> idToken -> Firestore REST PATCH. */
+String fsToken = "";
+unsigned long fsTokenAt = 0;
+bool cloudOk = false;
+
+bool httpsJson(const String& host, const String& path, const String& method,
+               const String& body, const String& bearer, String* out) {
+  WiFiClientSecure c;
+  c.setInsecure();
+  c.setTimeout(8000);
+  if (!c.connect(host.c_str(), 443)) return false;
+  String req = method + " " + path + " HTTP/1.1\r\nHost: " + host + "\r\n";
+  req += "Content-Type: application/json\r\nConnection: close\r\n";
+  if (bearer.length()) req += "Authorization: Bearer " + bearer + "\r\n";
+  req += "Content-Length: " + String(body.length()) + "\r\n\r\n" + body;
+  c.print(req);
+  String resp = c.readString();
+  c.stop();
+  int sp = resp.indexOf(' ');
+  if (sp < 0) return false;
+  int code = resp.substring(sp + 1, sp + 4).toInt();
+  if (out) *out = resp;
+  return code >= 200 && code < 300;
+}
+
+bool firebaseLogin() {
+  String body = "{\"email\":\"" + String(FB_EMAIL) + "\",\"password\":\"" + String(FB_PASSWORD) +
+                "\",\"returnSecureToken\":true}";
+  String resp;
+  if (!httpsJson("identitytoolkit.googleapis.com",
+                 "/v1/accounts:signInWithPassword?key=" + String(FB_API_KEY),
+                 "POST", body, "", &resp)) {
+    Serial.println("Firebase login failed");
+    return false;
+  }
+  int i = resp.indexOf("\"idToken\":\"");
+  if (i < 0) return false;
+  i += 11;
+  fsToken = resp.substring(i, resp.indexOf('"', i));
+  fsTokenAt = millis();
+  Serial.println("Firebase login ok");
+  return true;
+}
+
+bool firebaseWrite() {
+  if (fsToken.length() == 0 || millis() - fsTokenAt > 3000000UL) {
+    if (!firebaseLogin()) return false;
+  }
+  String body = "{\"fields\":{";
+  body += "\"soil_moisture\":{\"integerValue\":\"" + String(soil) + "\"},";
+  body += "\"temperature\":{\"doubleValue\":" + String(temperature, 1) + "},";
+  body += "\"humidity\":{\"doubleValue\":" + String(humidity, 1) + "},";
+  body += "\"water_level\":{\"integerValue\":\"" + String(waterOk) + "\"},";
+  body += "\"light\":{\"integerValue\":\"" + String(lightLevel) + "\"},";
+  body += "\"pump\":{\"booleanValue\":" + String(pump ? "true" : "false") + "},";
+  body += "\"fan\":{\"booleanValue\":" + String(fan ? "true" : "false") + "},";
+  body += "\"grow_light\":{\"booleanValue\":" + String(lightOn ? "true" : "false") + "},";
+  body += "\"mode\":{\"stringValue\":\"" + String(autoMode ? "auto" : "manual") + "\"},";
+  body += "\"dht_ok\":{\"booleanValue\":" + String(dhtOk ? "true" : "false") + "},";
+  body += "\"device\":{\"stringValue\":\"" + String(DEVICE_ID) + "\"},";
+  body += "\"updated_ms\":{\"integerValue\":\"" + String(millis()) + "\"}}}";
+  String path = "/v1/projects/" + String(FB_PROJECT_ID) +
+                "/databases/(default)/documents/devices/" + String(DEVICE_ID);
+  String resp;
+  bool ok = httpsJson("firestore.googleapis.com", path, "PATCH", body, fsToken, &resp);
+  if (!ok) Serial.println("Firestore write failed");
+  return ok;
+}
+
+void checkCloud() {
+  bool before = cloudOk;
+  cloudOk = mqtt.connected();
+  if (cloudOk != before) showConnection(cloudOk);
+  if (!cloudOk) { connectMqtt(); cloudOk = mqtt.connected(); }
+}
+
 /* ------------------------------ setup / loop ------------------------------ */
 void setup() {
   /* الريلايات Active LOW — تقفل (HIGH) أول حاجة قبل أي حاجة تانية */
@@ -329,9 +452,9 @@ void setup() {
 
   Wire.begin(I2C_SDA, I2C_SCL);
   lcd.init(); lcd.backlight();
-  lcdLine(0, "HakimGrow node");
-  lcdLine(1, DEVICE_ID);
+  showWelcome();
   dht.begin();
+  delay(2000);
 
   snprintf(topicSensors, sizeof(topicSensors), "hakimgrow/%s/sensors", DEVICE_ID);
   snprintf(topicState,   sizeof(topicState),   "hakimgrow/%s/state",   DEVICE_ID);
@@ -348,30 +471,54 @@ void setup() {
   mqtt.setBufferSize(512);
 
   readSensors();
+  firebaseLogin();
+  firebaseWrite();
   showSensors();
+  Serial.println("ready");
 }
 
+/* فواصل زمنية صريحة (زي السكتش القديم) */
+const unsigned long SENSOR_INTERVAL = 5000;    /* الحساسات كل 5 ثواني */
+const unsigned long CMD_INTERVAL    = 500;     /* فحص الأوامر كل 0.5 ثانية */
+const unsigned long CONN_INTERVAL   = 30000;   /* فحص الاتصال كل 30 ثانية */
+const unsigned long LCD_INTERVAL    = 2000;    /* شاشة LCD كل 2 ثانية */
+const unsigned long CLOUD_INTERVAL  = 3000;    /* إرسال للسحابة كل 3 ثواني */
 unsigned long lastRead = 0, lastPub = 0, lastLcd = 0;
+unsigned long lastCmd = 0, lastConn = 0, lastCloud = 0;
 String lastStateSent = "";
 
 void loop() {
   if (WiFi.status() != WL_CONNECTED) connectWifi();
-  connectMqtt();
+  if (!mqtt.connected()) connectMqtt();
   mqtt.loop();
 
-  if (millis() - lastRead > 3000) {           /* قراءة كل 3 ثواني */
+  /* الحساسات كل 5 ثواني */
+  if (millis() - lastRead > SENSOR_INTERVAL) {
     lastRead = millis();
     readSensors();
     autoControl();
   }
 
-  if (millis() - lastPub > 5000) {            /* نشر كل 5 ثواني */
-    lastPub = millis();
+  /* فحص الأوامر/الاتصال كل 0.5 ثانية (الاتصال الحقيقي كل 30 ثانية) */
+  if (millis() - lastCmd > CMD_INTERVAL) {
+    lastCmd = millis();
+    if (!mqtt.connected()) connectMqtt();
+  }
+  if (millis() - lastConn > CONN_INTERVAL) {
+    lastConn = millis();
+    checkCloud();
+  }
+
+  /* النشر للسحابة كل 3 ثواني: MQTT + Firestore */
+  if (millis() - lastCloud > CLOUD_INTERVAL) {
+    lastCloud = millis();
     publishSensors();
     String st = String(pump) + fan + lightOn + autoMode;
     if (st != lastStateSent) { lastStateSent = st; publishState(); }
+    firebaseWrite();
   }
 
-  if (millis() - lastLcd > 1000) { lastLcd = millis(); showSensors(); }
+  /* شاشة LCD كل 2 ثانية */
+  if (millis() - lastLcd > LCD_INTERVAL) { lastLcd = millis(); showSensors(); }
   delay(10);
 }
