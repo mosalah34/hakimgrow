@@ -93,8 +93,10 @@ class _HomePageState extends State<HomePage> {
   String dev = 'hakimgrow-01';
   String host = 'broker.emqx.io';
   int port = 8084;   // WebSocket Secure (WSS) على broker.emqx.io
-  String fbKey = '';
-  String fbProject = '';
+  // قيم افتراضية مشفّرة في البناء — المستخدم يقدر يغيّرها أو يمسحها من الإعدادات،
+  // وأي قيمة محفوظة على الموبايل بتغلب الافتراضي.
+  String fbKey = 'AIzaSyD81PCSGJ9sLBmTS7BdWjlW0iUlzquJ02A';
+  String fbProject = 'hakimgrow-724ee';
 
   MqttServerClient? mq;
   String mqState = 'غير متصل';
@@ -131,7 +133,7 @@ class _HomePageState extends State<HomePage> {
   int _seq = 0;
 
   // الكاميرا والرفع على السحابة (imgbb / freeimage) + Firestore
-  String imgbbKey = '';
+  String imgbbKey = 'c2642910257dca4c014644e36859c7b2';
   String freeImgKey = '';
   String camDoc = 'camera/status';   // مسار مستند الكاميرا في Firestore
   String galleryCol = 'gallery';     // مجموعة المعرض في Firestore
@@ -251,10 +253,10 @@ class _HomePageState extends State<HomePage> {
       dev = p.getString('dev') ?? dev;
       host = p.getString('host') ?? host;
       port = p.getInt('port') ?? port;
-      fbKey = p.getString('fbKey') ?? '';
-      fbProject = p.getString('fbProject') ?? '';
+      fbKey = p.getString('fbKey') ?? fbKey;
+      fbProject = p.getString('fbProject') ?? fbProject;
       userEmail = p.getString('userEmail');
-      imgbbKey = p.getString('imgbbKey') ?? '';
+      imgbbKey = p.getString('imgbbKey') ?? imgbbKey;
       freeImgKey = p.getString('freeImgKey') ?? '';
       camDoc = p.getString('camDoc') ?? camDoc;
       galleryCol = p.getString('galleryCol') ?? galleryCol;
