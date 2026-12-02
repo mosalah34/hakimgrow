@@ -32,24 +32,17 @@ jobs:
       - name: Enable core library desugaring
         working-directory: flutter
         run: |
-          python3 - <<'EOF'
-          import os
-          for p in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
-              if not os.path.exists(p):
-                  continue
-              s = open(p).read()
-              if 'CoreLibraryDesugaringEnabled' not in s and 'coreLibraryDesugaringEnabled' not in s:
-                  if p.endswith('.kts'):
-                      s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
-                      if 'coreLibraryDesugaring' not in s:
-                          s = s.replace('dependencies {', 'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")', 1)
-                  else:
-                      s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
-                      if 'coreLibraryDesugaring' not in s:
-                          s = s.replace('dependencies {', "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'", 1)
-                  open(p, 'w').write(s)
-                  print('patched', p)
-          EOF
+          F=android/app/build.gradle.kts
+          if [ -f "$F" ]; then
+            if ! grep -q isCoreLibraryDesugaringEnabled "$F"; then
+              sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$F"
+            fi
+            if ! grep -q coreLibraryDesugaring "$F"; then
+              sed -i 's/^dependencies {/dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")/' "$F"
+            fi
+            echo "--- patched gradle ---"
+            grep -n -e desugar -e compileOptions "$F"
+          fi
       - name: Build APK (release, per ABI)
         working-directory: flutter
         run: flutter build apk --release --split-per-abi
