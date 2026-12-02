@@ -1,170 +1,286 @@
 /* ============================================================================
-   HakimGrow — الجيت واي (ESP32-CAM / AI-Thinker)  [ESP-NOW / BLE / MQTT]
+   HakimGrow — الجيت واي (ESP32-CAM / AI-Thinker)   ESP-NOW / BLE / MQTT
+   المرجع: CONTRACT.md
    ----------------------------------------------------------------------------
-   ليه الجيت واي؟
-     عقدة الحساسات ESP8266 بتبعت قراءاتها بـ ESP-NOW (لينك محلي سريع، بدون
-     إنترنت). الجيت واي بيستقبل القراءة، وبيعمل حاجتين في نفس اللحظة:
-       1) ينشرها على MQTT (السيرفر / لوحة الويب).
-       2) يبعتها للموبايل عن طريق BLE Notify — فالموبايل بيبقى عقدة في الشبكة
-          حتى لو مفيش راوتر/إنترنت، وبيقدر يقرأ القراءات مباشرة من المكان.
-   ----------------------------------------------------------------------------
-   المسار الكامل:
-     ESP8266 (حساسات) --ESP-NOW--> ESP32-CAM (الجيت واي) --BLE--> الموبايل
-                                                  \--MQTT--> السيرفر/الويب
-     الموبايل --BLE write--> الجيت واي --ESP-NOW--> ESP8266 (أوامر المضخة/المروحة)
-
-   المكتبات المطلوبة (Library Manager):
-     PubSubClient  (Nick O'Leary)
-     NimBLE-Arduino (h2zero)   <- نسخة خفيفة من BLE
+   - يستقبل من ESP8266 حزم ESP-NOW (type 1=sensors, 2=state, 3=ack)
+   - يبعتها للموبايل BLE (Nordic-UART، إطار {"t":..,"d":..} مع سطر جديد)
+   - ينشرها على MQTT بس لما ESP8266 يبقى offline (وإلا العقدة نفسها بتنشر)
+   - أوامر الموبايل/الويب: تروح للعقدة ESP-NOW (type 4) + تنشر على topic cmd
+   - ينشر gw/status منفصل، وصورة على topic image لما يتطلب capture
+   المكتبات: PubSubClient, NimBLE-Arduino
    ========================================================================== */
-
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <NimBLEDevice.h>
+#include "esp_camera.h"
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include "config.h"
 
-/* ------------------------------ إعدادات ------------------------------ */
-const char* WIFI_SSID     = "momo";
-const char* WIFI_PASSWORD = "12345678";
-const char* DEVICE_ID     = "hakimgrow-01";     // نفس معرّف العقدة
-const char* MQTT_HOST     = "broker.hivemq.com";
-const int   MQTT_PORT     = 1883;
+/* ------------------------------ BLE (Nordic UART) ------------------------------ */
+#define SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define TX_UUID      "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   /* notify: جهاز -> موبايل */
+#define RX_UUID      "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   /* write : موبايل -> جهاز */
 
-// UUIDs — لازم تكون نفسها في تطبيق Flutter
-#define SERVICE_UUID  "6f1a0001-8b1c-4b3e-9f1a-1a2b3c4d5e6f"
-#define TX_UUID       "6f1a0002-8b1c-4b3e-9f1a-1a2b3c4d5e6f"  // Notify: قراءات
-#define RX_UUID       "6f1a0003-8b1c-4b3e-9f1a-1a2b3c4d5e6f"  // Write : أوامر
+/* ------------------------------ ESP-NOW packet ------------------------------ */
+typedef struct __attribute__((packed)) {
+  uint8_t type;        /* 1 sensors, 2 state, 3 ack, 4 cmd */
+  char json[200];
+} HgPacket;
 
-char topicSensors[80], topicState[80], topicStatus[80], topicCmd[80];
+uint8_t NODE[6] = NODE_MAC;
 
 WiFiClient net;
 PubSubClient mqtt(net);
-
 NimBLECharacteristic* pTx = nullptr;
 
-// MAC العقدة (ESP8266) — سيبها broadcast لو مش عارفها
-uint8_t NODE_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+char topicSensors[80], topicState[80], topicStatus[80], topicCmd[80], topicAck[80],
+     topicImage[80], topicGwStatus[80];
 
-unsigned long lastMqttTry = 0;
-unsigned long lastStatus  = 0;
+bool nodeOnline = false;
+unsigned long nodeLastSeen = 0;
 
-/* ------------------------------ BLE: أوامر من الموبايل ------------------------------ */
+/* ------------------------------ دبابيس كاميرا AI-Thinker ------------------------------ */
+#define PWDN_GPIO_NUM     32
+#define RESET_GPIO_NUM    -1
+#define XCLK_GPIO_NUM      0
+#define SIOD_GPIO_NUM     26
+#define SIOC_GPIO_NUM     27
+#define Y9_GPIO_NUM       35
+#define Y8_GPIO_NUM       34
+#define Y7_GPIO_NUM       39
+#define Y6_GPIO_NUM       36
+#define Y5_GPIO_NUM       21
+#define Y4_GPIO_NUM       19
+#define Y3_GPIO_NUM       18
+#define Y2_GPIO_NUM        5
+#define VSYNC_GPIO_NUM    25
+#define HREF_GPIO_NUM     23
+#define PCLK_GPIO_NUM     22
+#define FLASH_LED_PIN      4
+
+bool camOk = false;
+
+void camInit() {
+  camera_config_t c = {};
+  c.ledc_channel = LEDC_CHANNEL_0;
+  c.ledc_timer   = LEDC_TIMER_0;
+  c.pin_d0 = Y2_GPIO_NUM; c.pin_d1 = Y3_GPIO_NUM; c.pin_d2 = Y4_GPIO_NUM; c.pin_d3 = Y5_GPIO_NUM;
+  c.pin_d4 = Y6_GPIO_NUM; c.pin_d5 = Y7_GPIO_NUM; c.pin_d6 = Y8_GPIO_NUM; c.pin_d7 = Y9_GPIO_NUM;
+  c.pin_xclk = XCLK_GPIO_NUM; c.pin_pclk = PCLK_GPIO_NUM; c.pin_vsync = VSYNC_GPIO_NUM;
+  c.pin_href = HREF_GPIO_NUM; c.pin_sscb_sda = SIOD_GPIO_NUM; c.pin_sscb_scl = SIOC_GPIO_NUM;
+  c.pin_pwdn = PWDN_GPIO_NUM; c.pin_reset = RESET_GPIO_NUM;
+  c.xclk_freq_hz = 20000000;
+  c.pixel_format = PIXFORMAT_JPEG;
+  c.frame_size   = FRAMESIZE_QVGA;
+  c.jpeg_quality = 12;
+  c.fb_count     = 1;
+  camOk = (esp_camera_init(&c) == ESP_OK);
+  Serial.printf("camera: %s\n", camOk ? "ok" : "failed");
+}
+
+/* ------------------------------ BLE helpers ------------------------------ */
+void bleNotifyFrame(const char* type, const char* json) {
+  if (!pTx) return;
+  String f = String("{\"t\":\"") + type + "\",\"d\":" + json + "}\n";
+  for (size_t i = 0; i < f.length(); i += 180) {
+    String chunk = f.substring(i, min(i + 180, (size_t)f.length()));
+    pTx->setValue(std::string(chunk.c_str()));
+    pTx->notify();
+    delay(20);
+  }
+}
+
 class RxCallbacks : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic* c) override {
     std::string v = c->getValue();
     if (v.empty()) return;
-    const char* cmd = v.c_str();
-    Serial.printf("[BLE] cmd: %s\n", cmd);
+    String s(v.c_str());
+    int i = s.indexOf("\"d\":");
+    String inner = (i >= 0) ? s.substring(i + 4) : s;
+    inner.trim();
+    if (!inner.endsWith("}")) return;      /* إطار ناقص — التطبيق بيبعت الإطار كامل بسطر جديد */
 
-    if (pTx) { pTx->setValue(std::string("{\"ack\":\"") + cmd + "\"}"); pTx->notify(); }
-    esp_now_send(NODE_MAC, (uint8_t*)cmd, strlen(cmd));
+    char cmd[201];
+    inner.toCharArray(cmd, sizeof(cmd));
+
+    HgPacket p; p.type = 4; memset(p.json, 0, sizeof(p.json));
+    strncpy(p.json, cmd, sizeof(p.json) - 1);
+    esp_now_send(NODE, (uint8_t*)&p, sizeof(p));
     if (mqtt.connected()) mqtt.publish(topicCmd, cmd);
+    Serial.printf("[BLE] cmd %s\n", cmd);
   }
 };
 
-/* ------------------------------ ESP-NOW: قراءات من العقدة ------------------------------ */
+/* ------------------------------ ESP-NOW recv ------------------------------ */
 void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
-  if (len <= 0 || len > 250) return;
-  char json[251];
-  memcpy(json, data, len);
-  json[len] = 0;
-  Serial.printf("[ESP-NOW] %s\n", json);
+  if (len < (int)sizeof(HgPacket)) return;
+  const HgPacket* p = (const HgPacket*)data;
+  char json[201];
+  memcpy(json, p->json, sizeof(json) - 1);
+  json[sizeof(json) - 1] = 0;
 
-  if (mqtt.connected()) mqtt.publish(topicSensors, json, true);
-  if (pTx) { pTx->setValue(std::string(json)); pTx->notify(); }
+  bool wasOffline = !nodeOnline;
+  nodeLastSeen = millis();
+
+  const char* t = "sensors";
+  const char* topic = topicSensors;
+  if (p->type == 2) { t = "state"; topic = topicState; }
+  else if (p->type == 3) { t = "ack"; topic = topicAck; }
+
+  if (mqtt.connected() && wasOffline) mqtt.publish(topic, json, true);
+
+  bleNotifyFrame(t, json);
+  Serial.printf("[ESP-NOW] type=%d %s\n", p->type, json);
 }
 
-/* ------------------------------ MQTT: أوامر من الويب ------------------------------ */
+/* ------------------------------ الصورة ------------------------------ */
+void publishImage() {
+  if (!camOk) { mqtt.publish(topicAck, "{\"id\":\"capture\",\"ok\":false,\"reason\":\"camera_failed\"}"); return; }
+  if (String(IMGBB_KEY) == "PUT_YOUR_IMGBB_KEY_HERE") {
+    mqtt.publish(topicAck, "{\"id\":\"capture\",\"ok\":false,\"reason\":\"no_imgbb_key\"}"); return;
+  }
+  digitalWrite(FLASH_LED_PIN, HIGH);
+  camera_fb_t* fb = esp_camera_fb_get();
+  digitalWrite(FLASH_LED_PIN, LOW);
+  if (!fb) { mqtt.publish(topicAck, "{\"id\":\"capture\",\"ok\":false,\"reason\":\"capture_failed\"}"); return; }
+
+  size_t outLen = 4 * ((fb->len + 2) / 3) + 1;
+  char* b64 = (char*)malloc(outLen);
+  if (!b64) { esp_camera_fb_return(fb); return; }
+  const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t k = 0;
+  for (size_t i = 0; i < fb->len; i += 3) {
+    uint32_t v = fb->buf[i] << 16;
+    if (i + 1 < fb->len) v |= fb->buf[i + 1] << 8;
+    if (i + 2 < fb->len) v |= fb->buf[i + 2];
+    b64[k++] = tbl[(v >> 18) & 63];
+    b64[k++] = tbl[(v >> 12) & 63];
+    b64[k++] = (i + 1 < fb->len) ? tbl[(v >> 6) & 63] : '=';
+    b64[k++] = (i + 2 < fb->len) ? tbl[v & 63] : '=';
+  }
+  b64[k] = 0;
+  esp_camera_fb_return(fb);
+
+  WiFiClientSecure sc; sc.setInsecure();
+  HTTPClient http;
+  String url = String("https://api.imgbb.com/1/upload?key=") + IMGBB_KEY;
+  if (http.begin(sc, url)) {
+    http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+    String body = String("image=") + b64;
+    int code = http.POST(body);
+    String resp = http.getString();
+    http.end();
+    int i = resp.indexOf("\"url\":\"");
+    if (code == 200 && i > 0) {
+      int j = resp.indexOf('"', i + 7);
+      String imgUrl = resp.substring(i + 7, j);
+      char ib[260];
+      snprintf(ib, sizeof(ib), "{\"url\":\"%s\",\"ts\":%lu}", imgUrl.c_str(), (unsigned long)millis());
+      mqtt.publish(topicImage, ib, true);
+      mqtt.publish(topicAck, "{\"id\":\"capture\",\"ok\":true,\"reason\":\"\"}");
+    } else {
+      mqtt.publish(topicAck, "{\"id\":\"capture\",\"ok\":false,\"reason\":\"upload_failed\"}");
+    }
+  }
+  free(b64);
+}
+
+/* ------------------------------ MQTT ------------------------------ */
 void onMqtt(char* topic, byte* payload, unsigned int len) {
+  char buf[220];
+  unsigned int n = len < sizeof(buf) - 1 ? len : sizeof(buf) - 1;
+  memcpy(buf, payload, n); buf[n] = 0;
   String t(topic);
-  if (t != topicCmd) return;
-  char cmd[64];
-  unsigned int n = len < sizeof(cmd) - 1 ? len : sizeof(cmd) - 1;
-  memcpy(cmd, payload, n); cmd[n] = 0;
 
-  esp_now_send(NODE_MAC, (uint8_t*)cmd, n);
-  if (pTx) { pTx->setValue(std::string(cmd)); pTx->notify(); }
+  if (t == String(topicStatus)) {
+    nodeOnline = (String(buf) == "online");
+    nodeLastSeen = millis();
+    return;
+  }
+  if (t != String(topicCmd)) return;
+
+  if (strstr(buf, "\"capture\"") != NULL && strstr(buf, "\"set\"") != NULL) { publishImage(); return; }
+
+  HgPacket p; p.type = 4; memset(p.json, 0, sizeof(p.json));
+  strncpy(p.json, buf, sizeof(p.json) - 1);
+  esp_now_send(NODE, (uint8_t*)&p, sizeof(p));
+  bleNotifyFrame("cmd", buf);
 }
 
-/* ------------------------------ WiFi + ESP-NOW ------------------------------ */
+/* ------------------------------ WiFi / ESP-NOW / BLE ------------------------------ */
 void connectWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(300);
-  Serial.printf("[WiFi] %s\n", WiFi.status() == WL_CONNECTED ? "connected" : "offline");
 }
 
 void espnowInit() {
-  if (esp_now_init() != ESP_OK) { Serial.println("[ESP-NOW] init failed"); return; }
+  if (esp_now_init() != ESP_OK) { Serial.println("ESP-NOW init failed"); return; }
   esp_now_register_recv_cb(onEspNowRecv);
-
   esp_now_peer_info_t peer = {};
-  memcpy(peer.peer_addr, NODE_MAC, 6);
-  peer.channel = 0;
+  memcpy(peer.peer_addr, NODE, 6);
+  peer.channel = 1;
   peer.encrypt = false;
-  if (!esp_now_is_peer_exist(NODE_MAC)) esp_now_add_peer(&peer);
-  Serial.println("[ESP-NOW] ready");
+  if (!esp_now_is_peer_exist(NODE)) esp_now_add_peer(&peer);
 }
 
 void bleInit() {
   NimBLEDevice::init("HakimGrow-GW");
   NimBLEServer* srv = NimBLEDevice::createServer();
   NimBLEService* svc = srv->createService(SERVICE_UUID);
-
   pTx = svc->createCharacteristic(TX_UUID, NIMBLE_PROPERTY::NOTIFY);
   NimBLECharacteristic* pRx = svc->createCharacteristic(
       RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
   pRx->setCallbacks(new RxCallbacks());
-
   svc->start();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
   adv->start();
-  Serial.println("[BLE] advertising as HakimGrow-GW");
+  Serial.println("BLE: HakimGrow-GW");
 }
 
-/* ------------------------------ MQTT connect ------------------------------ */
 void connectMqtt() {
-  if (mqtt.connected() || millis() - lastMqttTry < 5000) return;
-  lastMqttTry = millis();
+  static unsigned long lastTry = 0;
+  if (mqtt.connected() || millis() - lastTry < 5000) return;
+  lastTry = millis();
   String cid = String("hg-gw-") + DEVICE_ID;
-  if (mqtt.connect(cid.c_str(), topicStatus, 1, true, "offline")) {
+  if (mqtt.connect(cid.c_str(), topicGwStatus, 1, true, "offline")) {
     mqtt.subscribe(topicCmd, 1);
-    mqtt.publish(topicStatus, "online", true);
-    Serial.println("[MQTT] connected");
+    mqtt.subscribe(topicStatus, 1);
+    mqtt.publish(topicGwStatus, "online", true);
   }
 }
 
-/* ------------------------------ setup / loop ------------------------------ */
 void setup() {
   Serial.begin(115200);
-  delay(300);
+  pinMode(FLASH_LED_PIN, OUTPUT); digitalWrite(FLASH_LED_PIN, LOW);
 
-  snprintf(topicSensors, sizeof(topicSensors), "hakimgrow/%s/sensors", DEVICE_ID);
-  snprintf(topicState,   sizeof(topicState),   "hakimgrow/%s/state",   DEVICE_ID);
-  snprintf(topicStatus,  sizeof(topicStatus),  "hakimgrow/%s/status",  DEVICE_ID);
-  snprintf(topicCmd,     sizeof(topicCmd),     "hakimgrow/%s/cmd",     DEVICE_ID);
+  snprintf(topicSensors,  sizeof(topicSensors),  "hakimgrow/%s/sensors", DEVICE_ID);
+  snprintf(topicState,    sizeof(topicState),    "hakimgrow/%s/state",   DEVICE_ID);
+  snprintf(topicStatus,   sizeof(topicStatus),   "hakimgrow/%s/status",  DEVICE_ID);
+  snprintf(topicCmd,      sizeof(topicCmd),      "hakimgrow/%s/cmd",     DEVICE_ID);
+  snprintf(topicAck,      sizeof(topicAck),      "hakimgrow/%s/ack",     DEVICE_ID);
+  snprintf(topicImage,    sizeof(topicImage),    "hakimgrow/%s/image",   DEVICE_ID);
+  snprintf(topicGwStatus, sizeof(topicGwStatus), "hakimgrow/%s/gw/status", DEVICE_ID);
 
   connectWifi();
+  camInit();
   espnowInit();
   bleInit();
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqtt);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(1024);
 }
 
 void loop() {
   if (WiFi.status() != WL_CONNECTED) connectWifi();
   connectMqtt();
   mqtt.loop();
-
-  if (millis() - lastStatus > 30000) {
-    lastStatus = millis();
-    if (mqtt.connected()) mqtt.publish(topicStatus, "online", true);
-  }
-  delay(10);
+  delay(5);
 }
