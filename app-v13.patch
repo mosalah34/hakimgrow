@@ -1,0 +1,81 @@
+diff -ruN a/lib/l10n/t.dart b/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 17:44:05.029652135 +0200
++++ b/lib/l10n/t.dart	2026-12-03 17:44:05.031908450 +0200
+@@ -67,7 +67,6 @@
+     "التربة": "Soil",
+     "التربة جافة ومحتاجة ري": "Soil is dry and needs water",
+     "التربة مشبعة": "Soil is saturated",
+-    "التقاط من الـ Gateway": "Capture from gateway",
+     "التوصيات": "Recommendations",
+     "الـ Gateway": "Gateway",
+     "الجلسة بتفضل محفوظة بعد أول دخول — مش هتكتب كلمة السر كل مرة.": "Your session stays signed in after the first sign-in, so you will not retype the password.",
+@@ -108,7 +107,7 @@
+     "بلوتوث BLE": "Bluetooth LE",
+     "بلوتوث الـ Gateway": "Gateway Bluetooth",
+     "نباتاتي": "My plants",
+-    "بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP-NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP-NOW.",
++    "بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP‑NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP‑NOW.",
+     "بيبعت...": "Sending...",
+     "بيتصل": "Connecting",
+     "بيتصل بالـ Broker...": "Connecting to the broker...",
+@@ -153,7 +152,7 @@
+     "خطأ": "Error",
+     "دخول": "Sign in",
+     "دلوقتي": "Just now",
+-    "دوس \"التقاط من الـ Gateway\" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.": "Tap \"Capture from gateway\" or take a photo with the phone camera and it will show here and in the gallery.",
++    "دوس \"كاميرا الـ Gateway\" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.": "Tap \"Gateway camera\" or take a photo with the phone camera and it will show here and in the gallery.",
+     "دوّر على ESP32-CAM": "Find ESP32-CAM",
+     "رابط صورة (اختياري)": "Photo URL (optional)",
+     "ربط الواي فاي": "Wi-Fi setup",
+diff -ruN a/lib/state/app_state.dart b/lib/state/app_state.dart
+--- a/lib/state/app_state.dart	2026-12-03 17:44:05.025514810 +0200
++++ b/lib/state/app_state.dart	2026-12-03 17:44:05.032091028 +0200
+@@ -608,7 +608,7 @@
+     Timer(const Duration(seconds: 15), () {
+       if (wifiBusy) {
+         wifiBusy = false;
+-        wifiStatus = 'مفيش رد من الـ Gateway — اتأكد إنه متوصل وإن ESP-NOW شغال';
++        wifiStatus = 'مفيش رد من الـ Gateway — اتأكد إنه متوصل وإن ESP‑NOW شغال';
+         notifyListeners();
+       }
+     });
+diff -ruN a/lib/ui/camera_screen.dart b/lib/ui/camera_screen.dart
+--- a/lib/ui/camera_screen.dart	2026-12-03 17:44:05.025671969 +0200
++++ b/lib/ui/camera_screen.dart	2026-12-03 17:44:05.032142893 +0200
+@@ -40,13 +40,13 @@
+                       child: EmptyState(
+                         icon: Icons.photo_camera_outlined,
+                         title: t('مفيش صور بعد'),
+-                        message: t('دوس "التقاط من الـ Gateway" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.'),
++                        message: t('دوس "كاميرا الـ Gateway" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.'),
+                         action: SizedBox(
+                           height: 42,
+                           child: FilledButton.icon(
+                             onPressed: s.canCommand ? () => s.captureFromGateway() : null,
+                             icon: Icon(Icons.photo_camera, size: 17),
+-                            label: Text(t('التقاط من الـ Gateway')),
++                            label: Text(t('كاميرا الـ Gateway')),
+                             style: FilledButton.styleFrom(minimumSize: Size(0, 42)),
+                           ),
+                         ),
+@@ -154,7 +154,7 @@
+               icon: busy
+                   ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryInk))
+                   : Icon(Icons.photo_camera, size: 19),
+-              label: Text(busy ? t('بيشتغل...') : t('التقاط من الـ Gateway')),
++              label: Text(busy ? t('بيشتغل...') : t('كاميرا الـ Gateway')),
+               style: FilledButton.styleFrom(minimumSize: Size(0, 52), textStyle: AppText.button.copyWith(fontSize: 13.5)),
+             ),
+           ),
+diff -ruN a/lib/ui/settings_screen.dart b/lib/ui/settings_screen.dart
+--- a/lib/ui/settings_screen.dart	2026-12-03 17:44:05.026364606 +0200
++++ b/lib/ui/settings_screen.dart	2026-12-03 17:44:05.032250781 +0200
+@@ -293,7 +293,7 @@
+           Text(t('ربط الواي فاي'), style: AppText.bodyStrong.copyWith(fontWeight: FontWeight.w700, fontSize: 13)),
+           SizedBox(height: 2),
+           Text(
+-            t('بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP-NOW.'),
++            t('بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP‑NOW.'),
+             style: AppText.micro.copyWith(fontSize: 10.5, height: 1.5),
+           ),
+           SizedBox(height: Insets.s),
