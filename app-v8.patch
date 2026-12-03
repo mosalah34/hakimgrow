@@ -1,0 +1,62 @@
+diff -ruN v7/lib/ui/dashboard_screen.dart v8/lib/ui/dashboard_screen.dart
+--- a/lib/ui/dashboard_screen.dart	2026-12-03 05:59:23.624608531 +0200
++++ b/lib/ui/dashboard_screen.dart	2026-12-03 06:02:39.640144886 +0200
+@@ -173,7 +173,12 @@
+                   children: [
+                     Row(
+                       children: [
+-                        Text(t('حالة المحمية'), style: AppText.title.copyWith(fontSize: 16)),
++                        Flexible(
++                          child: Text(t('حالة المحمية'),
++                              style: AppText.title.copyWith(fontSize: 16),
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis),
++                        ),
+                         SizedBox(width: Insets.s),
+                         StatusPill(
+                           label: t(s.healthLabel),
+@@ -192,8 +197,12 @@
+                       children: [
+                         Icon(Icons.schedule, size: 12, color: AppColors.textFaint),
+                         SizedBox(width: 4),
+-                        Text(tx('آخر تحديث ${_updated(r.ts)}', 'Updated ${_updated(r.ts)}'),
+-                            style: AppText.micro.copyWith(fontSize: 10.5)),
++                        Flexible(
++                          child: Text(tx('آخر تحديث ${_updated(r.ts)}', 'Updated ${_updated(r.ts)}'),
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: AppText.micro.copyWith(fontSize: 10.5)),
++                        ),
+                       ],
+                     ),
+                   ],
+diff -ruN v7/test/shots_test.dart v8/test/shots_test.dart
+--- a/test/shots_test.dart	2026-12-03 05:59:23.628249788 +0200
++++ b/test/shots_test.dart	2026-12-03 06:02:39.643233313 +0200
+@@ -196,7 +196,7 @@
+       L10n.lang.value = AppLang.en;
+       state.authStatus = AuthStatus.signedIn;
+       await pumpApp(AppShell());
+-      await tester.tap(find.byIcon(Icons.tune));
++      await tester.tap(find.byIcon(Icons.tune).first);
+       await tester.pump(const Duration(milliseconds: 400));
+       await tester.pump(const Duration(milliseconds: 1200));
+       await capture('en_control');
+@@ -206,7 +206,7 @@
+       L10n.lang.value = AppLang.en;
+       state.authStatus = AuthStatus.signedIn;
+       await pumpApp(AppShell());
+-      await tester.tap(find.byIcon(Icons.photo_camera_outlined));
++      await tester.tap(find.byIcon(Icons.photo_camera_outlined).first);
+       await tester.pump(const Duration(milliseconds: 400));
+       await tester.pump(const Duration(milliseconds: 1200));
+       await capture('en_camera');
+@@ -216,7 +216,7 @@
+       L10n.lang.value = AppLang.en;
+       state.authStatus = AuthStatus.signedIn;
+       await pumpApp(AppShell());
+-      await tester.tap(find.byIcon(Icons.local_florist_outlined));
++      await tester.tap(find.byIcon(Icons.local_florist_outlined).first);
+       await tester.pump(const Duration(milliseconds: 400));
+       await tester.pump(const Duration(milliseconds: 1200));
+       await capture('en_plants');
