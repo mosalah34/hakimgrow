@@ -551,19 +551,19 @@ const STR = {
   nav_home:['الرئيسية','Home'], nav_ctrl:['التحكم','Control'], nav_cam:['الكاميرا','Camera'],
   nav_plants:['النباتات','Crops'], nav_more:['الإعدادات','Settings'],
   plants_title:['النباتات والقيم المثالية','Crops and ideal ranges'], plants_hint:['اختار النبات','Pick a crop'],
-  plants_note:['القيم المثالية للتربة والحرارة والرطوبة والإضاءة بتتغير حسب النبات المختار، وكل التقييمات والتنبيهات بتتحسب عليها.','Ideal soil, temperature, humidity and light follow the selected crop; every rating and alert is measured against it.'],
+  plants_note:['القيم المثالية بتتغير حسب النبات، وكل التقييمات والتنبيهات بتتحسب عليها.','Ideal ranges follow the selected crop; every rating and alert is measured against it.'],
   compare:['مقارنة القراءة الحالية','Current reading vs ideal'], selected:['مختار','Selected'], choose:['اختار','Choose'],
   range_soil:['التربة','Soil'], range_temp:['الحرارة','Temp'], range_hum:['الرطوبة','Humidity'], range_light:['الإضاءة','Light'],
   cur:['الحالي','now'], ideal_val:['المثالي','ideal'],
   pill_fs:['Firestore متصل','Firestore online'],
   t_fs_note:['Firestore (REST) — بيقرأ من مشروع hakimgrow-724ee مباشرة من غير SDK.','Firestore over REST — reads the hakimgrow-724ee project directly, no SDK.'],
-  fs_empty:['مشروعك على Firestore فاضي — مفيش قراءات حقيقية لسه، فالتطبيق بيعرض محاكاة.','Your Firestore project is empty — there are no real readings yet, so the app is showing simulated data.'],
+  fs_empty:['مشروعك على Firestore لسه فاضي — مفيش قراءات حقيقية، فالتطبيق بيعرض محاكاة.','Your Firestore project is still empty — no real readings yet, so the app shows simulated data.'],
   no_real_data:['بيانات محاكاة — مفيش قراءات حقيقية من الجهاز','Simulated data — no real readings from the device'],
   health:['صحة المزرعة','Farm health'], sensors:['الحساسات','Sensors'],
   soil:['رطوبة التربة','Soil moisture'], temp:['حرارة الجو','Air temperature'], hum:['الرطوبة','Humidity'], light:['الإضاءة','Light'],
   soil_s:['تربة','Soil'], temp_s:['حرارة','Temp'], hum_s:['رطوبة','Humid'], light_s:['إضاءة','Light'],
   trend:['تطور القراءات','Reading trend'], water:['خزان المياه','Water tank'], devices:['الأجهزة','Devices'],
-  phone_node:['الموبايل كعقدة','Phone as a node'], battery:['البطارية','Battery'], network:['الشبكة','Network'],
+  phone_node:['الموبايل كـ Node','Phone as a node'], battery:['البطارية','Battery'], network:['الشبكة','Network'],
   distance:['المسافة من المزرعة','Distance to farm'], lux_phone:['إضاءة الموبايل','Phone light'],
   op_mode:['وضع التشغيل','Operating mode'], auto:['تلقائي','Auto'], manual:['يدوي','Manual'],
   live_ctrl:['التحكم المباشر','Direct control'], pump:['مضخة المياه','Water pump'], fan:['المروحة','Fan'],
@@ -577,7 +577,7 @@ const STR = {
   device_id_hint:['نفس اللي مكتوب على شاشة الـ LCD أو السيريال','Same ID shown on the LCD / serial'],
   pair:['ربط الجهاز','Pair device'], copy_pair:['انسخ رابط الربط','Copy pairing link'],
   mqtt_cfg:['إعدادات MQTT','MQTT settings'], broker:['Broker (WebSocket)','Broker (WebSocket)'],
-  broker_hint:['الافتراضي بروكر عام للتجربة','Default is a public test broker'],
+  broker_hint:['الافتراضي Broker عام للتجربة','Default is a public test broker'],
   save_reconnect:['حفظ وإعادة الاتصال','Save and reconnect'],
   fb_cfg:['Firebase (اختياري)','Firebase (optional)'], fb_hint:['نفس قاعدة بيانات لوحة الويب','Same database as the web dashboard'],
   save:['حفظ','Save'], test:['اختبار الاتصال','Test connection'],
@@ -603,8 +603,8 @@ const STR = {
   pill_off:['غير متصل','Offline'], pill_devoff:['الجهاز فصل','Device offline'],
   t_mqtt_note:['MQTT over WebSocket — أسرع استجابة للتحكم اللحظي.','MQTT over WebSocket — lowest latency for live control.'],
   t_fb_note:['Firebase Realtime Database — نفس قاعدة بيانات لوحة الويب.','Firebase Realtime Database — same database as the web dashboard.'],
-  t_demo_note:['وضع الديمو: بيانات محاكاة حقيقية الشكل من غير هاردوير — مناسب للعرض.','Demo mode: realistic simulated data with no hardware — made for showing the project.'],
-  t_mqtt_ok:['متصل بالبروكر: {b} — الجهاز: {d}','Connected to {b} — device {d}'],
+  t_demo_note:['محاكاة: بيانات شكلها حقيقي من غير هاردوير — مناسبة للعرض.','Demo mode: realistic simulated data with no hardware — made for showing the project.'],
+  t_mqtt_ok:['متصل بالـ Broker: {b} — الجهاز: {d}','Connected to {b} — device {d}'],
   t_need_db:['اكتب رابط قاعدة البيانات الأول.','Enter the database URL first.'],
   t_load_fail:['مش قادر أحمّل مكتبة MQTT (محتاج إنترنت أول مرة). رجعنا للديمو.','Could not load the MQTT library (needs internet once). Falling back to demo.'],
   pairing:['رابط الربط بيخلي أي موبايل يفتح التطبيق مربوط على نفس الجهاز.','The pairing link opens the app already bound to this device.'],
@@ -635,9 +635,9 @@ const STR = {
   alert_hot:['الحرارة عالية ({v}°) — شغّل المروحة','Temperature is high ({v}°) — run the fan'],
   alert_tank:['مستوى المياه في الخزان منخفض','Water tank level is low'],
   alert_stale:['الجهاز مش بيبعت بيانات من أكتر من دقيقتين','No data from the device for over two minutes'],
-  alert_off:['الجهاز مش متصل بالبروكر','The device is not connected to the broker'],
+  alert_off:['الجهاز مش متصل بالـ Broker','The device is not connected to the broker'],
   alert_title:['HakimGrow — تنبيه','HakimGrow — alert'], away_prefix:['إنت بعيد عن المزرعة · ','You are away from the farm · '],
-  about_txt:['تطبيق ويب تقدمي (PWA) لمشروع المزرعة الذكية. بيتكلم مع الجهاز عن طريق MQTT over WebSocket أو Firebase، بيقرأ الحساسات، بيتحكم في المضخة والمروحة والإضاءة، وبيبعت تنبيهات على الموبايل. يشتغل أوفلاين وينفع يتثبت على الشاشة الرئيسية.','A progressive web app (PWA) for the smart farm project. It talks to the node over MQTT/WebSocket or Firebase, reads the sensors, controls the pump, fan and grow light, and pushes phone alerts. It works offline and installs to the home screen.'],
+  about_txt:['تطبيق ويب (PWA) لمشروع المزرعة الذكية. بيكلم الـ Node على MQTT أو Firestore، بيقرا الحساسات، بيتحكم في المضخة والمروحة والإضاءة، وبيبعت تنبيهات على الموبايل. بيشتغل أوفلاين وينفع يتثبت على الشاشة الرئيسية.','A progressive web app (PWA) for the smart farm project. It talks to the node over MQTT or Firestore, reads the sensors, controls the pump, fan and grow light, and pushes phone alerts. It works offline and installs to the home screen.'],
   photo_unavail:['الصورة مش متاحة','Photo unavailable'],
   chart_min:['الأقل {v}','min {v}'], chart_max:['الأعلى {v}','max {v}'], chart_now:['الحالي {v}','now {v}'],
   updated:['آخر تحديث {v}','updated {v}']
@@ -922,6 +922,9 @@ function renderPlants(){
 /* ---------------- paint ---------------- */
 function paint(){
   const I = ideal();
+  if(S.transport === 'demo') setPill('demo', T('pill_demo'));
+  else if(!S.connected) setPill('off', T('pill_off'));
+  else setPill('ok', T(S.transport === 'firestore' ? 'pill_fs' : S.transport === 'firebase' ? 'pill_fb' : 'pill_mqtt'));
   $('plantName').textContent = T('crop', {v: I[L==='en'?'en':'ar']});
 
   let sum = 0, cnt = 0;
