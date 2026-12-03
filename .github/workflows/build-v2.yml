@@ -28,7 +28,7 @@ jobs:
         run: |
           set -e
           ls -la *.tar.gz
-          ARCHIVE="$(ls *app-src-v3.tar.gz | head -1)"
+          ARCHIVE="$(ls *app-src-v*.tar.gz | sort -V | tail -1)"
           echo "using $ARCHIVE"
           mkdir -p app
           tar -xzf "$ARCHIVE" -C app
@@ -43,13 +43,13 @@ jobs:
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hakimgrow-apk-v3
+          name: hakimgrow-apk-v4
           path: app/build/app/outputs/flutter-apk/*.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-v3
-          name: HakimGrow APK v3 (bilingual AR/EN)
+          tag_name: apk-v4
+          name: HakimGrow APK v4 (bilingual AR/EN)
           body: |
             APK built by GitHub Actions from the bilingual redesign source.
             - app-arm64-v8a-release.apk -> almost all modern phones (recommended)
