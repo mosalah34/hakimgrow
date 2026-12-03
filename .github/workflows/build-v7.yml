@@ -7,6 +7,7 @@ on:
     paths:
       - 'app-v7.patch'
       - 'app-v8.patch'
+      - 'app-v9.patch'
       - '.github/workflows/build-v7.yml'
 
 permissions:
@@ -25,20 +26,20 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Unpack v6 source and apply the v7 and v8 patches
+      - name: Unpack v6 source and apply the v7 v8 v9 patches
         run: |
           mkdir -p app
           tar -xzf 6-app-src-v6.tar.gz -C app
           cd app
-          sed '/^Binary files /d' ../app-v7.patch > /tmp/v7.patch
-          patch -p1 --forward < /tmp/v7.patch
-          sed '/^Binary files /d' ../app-v8.patch > /tmp/v8.patch
-          patch -p1 --forward < /tmp/v8.patch
+          for n in 7 8 9; do
+            sed '/^Binary files /d' ../app-v$n.patch > /tmp/p$n.patch
+            patch -p1 --forward < /tmp/p$n.patch
+          done
           echo "--- sanity checks ---"
           grep -c "late CloudService _cloud" lib/state/app_state.dart
           grep -c "class LangToggle" lib/design/components.dart
           grep -c "bootTimedOut" lib/state/app_state.dart
-          grep -c "Flexible" lib/ui/dashboard_screen.dart
+          grep -c "WrapCrossAlignment.center" lib/ui/dashboard_screen.dart
       - name: Build APK (release, per ABI)
         working-directory: app
         run: |
@@ -58,10 +59,10 @@ jobs:
           body: |
             v7 build.
             - startup hang fixed (late final CloudService reassignment aborted boot)
-            - boot watchdog + per-step timeouts, visible error path
+            - boot watchdog and per-step timeouts, visible error path
             - English: direction follows the language, missing translations added
             - one-tap AR/EN toggle on the login screen and in Settings, persisted
-            - dashboard hero row no longer overflows with long status labels
+            - dashboard hero header no longer overflows in either language
           files: |
             app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
