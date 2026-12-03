@@ -12,6 +12,7 @@ on:
       - 'app-v11.patch'
       - 'app-v12.patch'
       - 'app-v13.patch'
+      - 'app-v14.patch'
       - '.github/workflows/build-v7.yml'
 
 permissions:
@@ -30,12 +31,12 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Unpack v6 source and apply the v7 to v13 patches
+      - name: Unpack v6 source and apply the v7 to v14 patches
         run: |
           mkdir -p app
           tar -xzf 6-app-src-v6.tar.gz -C app
           cd app
-          for n in 7 8 9 10 11 12 13; do
+          for n in 7 8 9 10 11 12 13 14; do
             sed '/^Binary files /d' ../app-v$n.patch > /tmp/p$n.patch
             patch -p1 --forward < /tmp/p$n.patch
           done
@@ -44,8 +45,7 @@ jobs:
           grep -c "class LangToggle" lib/design/components.dart
           grep -c "WrapCrossAlignment.center" lib/ui/dashboard_screen.dart
           grep -c "One tap to switch" lib/l10n/t.dart
-          grep -c "الـ Node" lib/l10n/t.dart
-          grep -c "كاميرا الـ Gateway" lib/l10n/t.dart
+          grep -c "اتصال Node" lib/l10n/t.dart
       - name: Build APK (release, per ABI)
         working-directory: app
         run: |
@@ -72,6 +72,7 @@ jobs:
             - English pass 2: language card copy, Bluetooth status, camera status bar
             - Arabic copy pass: Node / Gateway / Broker stay English, greenhouse and plant wording fixed
             - text fit: camera capture label shortened, ESP-NOW kept on one line
+            - bidi: no Arabic article before Latin terms, plants header wording, chart label fits
           files: |
             app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
