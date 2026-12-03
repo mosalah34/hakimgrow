@@ -26,14 +26,15 @@ jobs:
           cache: true
       - name: Unpack app source
         run: |
-          set -e
           ls -la *.tar.gz
-          ARCHIVE="$(ls *app-src-v*.tar.gz | sort -V | tail -1)"
+          ARCHIVE=$(ls *app-src-v*.tar.gz | awk -F'v' '{n=$NF; sub(/\.tar\.gz$/,"",n); print n"\t"$0}' | sort -n | tail -1 | cut -f2)
           echo "using $ARCHIVE"
           mkdir -p app
           tar -xzf "$ARCHIVE" -C app
+          echo "--- app root ---"
           ls -la app
-          ls -la app/lib app/lib/l10n app/assets/fonts
+          echo "--- lib ---"
+          ls app/lib
       - name: Build APK (release, per ABI)
         working-directory: app
         run: |
