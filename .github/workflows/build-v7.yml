@@ -13,6 +13,7 @@ on:
       - 'app-v12.patch'
       - 'app-v13.patch'
       - 'app-v14.patch'
+      - 'app-v15.patch'
       - '.github/workflows/build-v7.yml'
 
 permissions:
@@ -31,12 +32,12 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Unpack v6 source and apply the v7 to v14 patches
+      - name: Unpack v6 source and apply the v7 to v15 patches
         run: |
           mkdir -p app
           tar -xzf 6-app-src-v6.tar.gz -C app
           cd app
-          for n in 7 8 9 10 11 12 13 14; do
+          for n in 7 8 9 10 11 12 13 14 15; do
             sed '/^Binary files /d' ../app-v$n.patch > /tmp/p$n.patch
             patch -p1 --forward < /tmp/p$n.patch
           done
