@@ -3,415 +3,689 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1f16">
+<meta name="theme-color" content="#07130d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>HakimGrow — تطبيق المزرعة الذكية</title>
+<meta name="description" content="HakimGrow — لوحة المزرعة الذكية: حساسات مباشرة، تحكم في المضخة والمروحة والإضاءة، كاميرا، وتنبيهات.">
+<title>HakimGrow — لوحة المزرعة الذكية</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
 :root{
-  --bg:#08130e; --bg2:#0d1c15; --card:#12251b; --card2:#16301f;
-  --line:#1f3d2b; --txt:#eaf6ee; --muted:#8fb09b;
-  --green:#35d07f; --green2:#1f9e5c; --amber:#f5b642; --red:#f2564d; --blue:#4aa8ff;
-  --r:18px;
+  --bg:#06110c; --bg2:#0a1a12; --card:#0f2117; --card2:#122a1d; --elev:#16341f;
+  --line:#1e3b29; --line2:#27492f;
+  --txt:#eef7f1; --muted:#8eb29c; --dim:#5d7d69;
+  --green:#38d988; --green2:#1d9e5e; --cyan:#4aa8ff; --amber:#f5b642; --red:#f2564d; --violet:#a78bfa;
+  --r:20px; --r2:14px;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
 }
-*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
-  background:radial-gradient(1200px 600px at 50% -10%, #12321f 0%, var(--bg) 55%) fixed;
-  color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;
-  font-size:16px; line-height:1.5; padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(900px 500px at 78% -8%, rgba(56,217,136,.13), transparent 60%),
+    radial-gradient(700px 420px at 6% 4%, rgba(74,168,255,.10), transparent 62%),
+    var(--bg);
+  color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Sans Arabic","Helvetica Neue",sans-serif;
+  font-size:15px;line-height:1.55;
+  font-variant-numeric:tabular-nums;
+  padding-bottom:calc(78px + env(safe-area-inset-bottom));
   overscroll-behavior-y:contain;
+  -webkit-font-smoothing:antialiased;
 }
-.app{max-width:560px;margin:0 auto;padding:0 14px}
-header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
-  background:linear-gradient(180deg,rgba(8,19,14,.96),rgba(8,19,14,.82));border-bottom:1px solid var(--line)}
-.hrow{display:flex;align-items:center;gap:10px;padding:12px 0}
-.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,var(--green),var(--green2));
-  display:grid;place-items:center;box-shadow:0 6px 18px rgba(53,208,127,.25);flex:none}
-.brand{font-weight:800;font-size:17px;letter-spacing:.2px}
-.brand small{display:block;font-weight:500;font-size:11px;color:var(--muted);letter-spacing:0}
-.pill{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
-  padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.pill.ok{color:var(--green);border-color:rgba(53,208,127,.35);background:rgba(53,208,127,.08)}
-.pill.ok .dot{background:var(--green);box-shadow:0 0 0 4px rgba(53,208,127,.14)}
-.pill.demo{color:var(--amber);border-color:rgba(245,182,66,.35);background:rgba(245,182,66,.08)}
-.pill.demo .dot{background:var(--amber)}
-.pill.off{color:var(--red);border-color:rgba(242,86,77,.35);background:rgba(242,86,77,.08)}
+h1,h2,h3,p{margin:0}
+button{font-family:inherit}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+
+/* ---------- shell ---------- */
+.layout{display:block}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:30;
+  background:linear-gradient(180deg,rgba(6,17,12,.97),rgba(6,17,12,.86));
+  backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:11px;padding:11px 0}
+.logo{width:40px;height:40px;border-radius:13px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(150deg,#43e892,#149a58);box-shadow:0 8px 22px rgba(56,217,136,.28)}
+.logo svg{width:23px;height:23px;stroke:#04170e;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand{font-weight:800;font-size:16.5px;letter-spacing:.2px;line-height:1.15}
+.brand small{display:block;font-weight:600;font-size:11px;color:var(--muted);letter-spacing:0;margin-top:2px}
+.hright{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+.langbtn{display:flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer;
+  background:var(--card);border:1px solid var(--line2);color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.3px}
+.langbtn:active{transform:scale(.96)}
+.pill{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;white-space:nowrap;
+  padding:6px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--card);color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.pill.ok{color:var(--green);border-color:rgba(56,217,136,.4);background:rgba(56,217,136,.1)}
+.pill.ok .dot{background:var(--green);box-shadow:0 0 0 4px rgba(56,217,136,.15)}
+.pill.demo{color:var(--amber);border-color:rgba(245,182,66,.4);background:rgba(245,182,66,.1)}
+.pill.demo .dot{background:var(--amber);box-shadow:0 0 0 4px rgba(245,182,66,.13)}
+.pill.off{color:var(--red);border-color:rgba(242,86,77,.4);background:rgba(242,86,77,.1)}
 .pill.off .dot{background:var(--red)}
 
-main{padding-top:14px}
-.view{display:none;animation:fade .22s ease}
-.view.active{display:block}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+main{padding:16px 0 26px}
+.view{display:none}
+.view.active{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-.sect{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
-.sect h2{margin:0;font-size:15px;font-weight:800}
-.sect span{font-size:12px;color:var(--muted)}
+/* ---------- nav ---------- */
+nav{position:fixed;bottom:0;left:0;right:0;z-index:40;
+  background:rgba(6,17,12,.95);backdrop-filter:blur(20px);
+  border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);max-width:600px;margin:0 auto}
+.nav button{background:none;border:0;color:var(--muted);font-size:10.5px;font-weight:800;
+  padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;position:relative}
+.nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:var(--green)}
+.nav button.on::before{content:"";position:absolute;top:0;width:26px;height:3px;border-radius:0 0 4px 4px;background:var(--green)}
 
-.banner{display:none;gap:10px;align-items:flex-start;padding:13px 14px;border-radius:14px;margin-bottom:12px;
-  background:rgba(242,86,77,.1);border:1px solid rgba(242,86,77,.35);font-size:13.5px;font-weight:600;color:#ffd9d6}
-.banner.show{display:flex}
+/* ---------- typography blocks ---------- */
+.sect{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 2px 11px}
+.sect h2{font-size:15px;font-weight:800;letter-spacing:.1px}
+.sect span{font-size:11.5px;color:var(--muted);font-weight:600}
+.mono{font-size:11.5px;color:var(--dim);font-weight:700}
 
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* ---------- hero / health ---------- */
+.hero{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;
+  padding:16px;border-radius:var(--r);border:1px solid var(--line2);
+  background:linear-gradient(135deg,rgba(56,217,136,.10),rgba(74,168,255,.05) 55%,transparent),var(--card);
+  box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset-inline-end:-40px;top:-40px;width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle,rgba(56,217,136,.18),transparent 70%)}
+.ring{width:92px;height:92px;position:relative;flex:none}
+.ring svg{transform:rotate(-90deg);width:92px;height:92px}
+.ring .bgc{stroke:rgba(255,255,255,.07)}
+.ring .fgc{stroke:url(#gr);stroke-linecap:round;transition:stroke-dashoffset .7s ease}
+.ring .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
+.ring .mid b{font-size:23px;font-weight:800}
+.ring .mid small{display:block;font-size:9.5px;color:var(--muted);font-weight:700;margin-top:3px}
+.hero .h1{font-size:17px;font-weight:800;margin-bottom:3px}
+.hero .h2{font-size:12.5px;color:var(--muted);font-weight:600}
+.hero .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tag{font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);
+  color:var(--muted);background:rgba(255,255,255,.03)}
+.tag.g{color:var(--green);border-color:rgba(56,217,136,.35);background:rgba(56,217,136,.09)}
+.tag.a{color:var(--amber);border-color:rgba(245,182,66,.35);background:rgba(245,182,66,.09)}
+.tag.r{color:var(--red);border-color:rgba(242,86,77,.35);background:rgba(242,86,77,.09)}
+
+/* ---------- kpi cards ---------- */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
-  border-radius:var(--r);padding:14px;position:relative;overflow:hidden}
-.card .lbl{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);font-weight:600}
-.card .val{font-size:29px;font-weight:800;line-height:1.15;margin-top:6px;letter-spacing:-.5px}
-.card .val em{font-style:normal;font-size:13px;font-weight:600;color:var(--muted);margin-inline-start:3px}
-.card .st{font-size:11.5px;font-weight:700;margin-top:2px;color:var(--muted)}
-.card canvas{display:block;width:100%;height:34px;margin-top:8px;opacity:.9}
-.card.good .val{color:var(--green)} .card.warn .val{color:var(--amber)} .card.bad .val{color:var(--red)}
-.card.good{border-color:rgba(53,208,127,.28)} .card.warn{border-color:rgba(245,182,66,.3)} .card.bad{border-color:rgba(242,86,77,.32)}
+  border-radius:var(--r2);padding:13px;position:relative;overflow:hidden}
+.card .lbl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:700}
+.card .lbl svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.card .val{font-size:27px;font-weight:800;line-height:1.12;margin-top:7px}
+.card .val em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted);margin-inline-start:2px}
+.card .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px}
+.card .st{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.05);color:var(--muted)}
+.card .delta{font-size:10.5px;font-weight:800;color:var(--muted);display:flex;align-items:center;gap:2px}
+.card canvas{display:block;width:100%;height:38px;margin-top:9px}
+.card.good{border-color:rgba(56,217,136,.3)} .card.good .val{color:var(--green)} .card.good .st{color:var(--green);background:rgba(56,217,136,.12)}
+.card.warn{border-color:rgba(245,182,66,.32)} .card.warn .val{color:var(--amber)} .card.warn .st{color:var(--amber);background:rgba(245,182,66,.12)}
+.card.bad{border-color:rgba(242,86,77,.34)} .card.bad .val{color:var(--red)} .card.bad .st{color:var(--red);background:rgba(242,86,77,.12)}
 
-.water{margin-top:12px}
-.water .bar{height:16px;border-radius:999px;background:#0a1a12;border:1px solid var(--line);overflow:hidden}
-.water .fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#1f9e5c,#4aa8ff)}
-.water .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;font-weight:600}
+/* ---------- big chart ---------- */
+.chartcard{margin-top:11px;padding:14px;border-radius:var(--r2);border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--card),var(--card2))}
+.chartcard .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.chartcard .top b{font-size:13px;font-weight:800}
+.seg{display:flex;background:#0a1c13;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;padding:7px 10px;border:0;border-radius:9px;background:transparent;color:var(--muted);
+  font-weight:800;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--elev);color:var(--txt);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.chartbox{position:relative;height:150px}
+.chartbox canvas{display:block;width:100%;height:100%}
+.legend{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);font-weight:700;margin-top:6px}
 
-.dev{display:flex;align-items:center;gap:14px;padding:15px;border-radius:var(--r);background:linear-gradient(180deg,var(--card),var(--card2));
-  border:1px solid var(--line);margin-bottom:12px}
-.dev .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#0d2418;border:1px solid var(--line);flex:none}
+/* ---------- water ---------- */
+.water{margin-top:11px;padding:14px;border-radius:var(--r2);border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--card),var(--card2))}
+.water .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.water .head b{font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px}
+.water .head b svg{width:16px;height:16px;stroke:var(--cyan);fill:none;stroke-width:1.9}
+.water .bar{height:14px;border-radius:999px;background:#08170f;border:1px solid var(--line);overflow:hidden;position:relative}
+.water .fill{height:100%;width:0;border-radius:999px;transition:width .6s ease;
+  background:linear-gradient(90deg,#22c06a,#3fa9ff);box-shadow:0 0 14px rgba(56,217,136,.45)}
+.water .fill.low{background:linear-gradient(90deg,#b4453c,#f2564d)}
+.water .meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:8px;font-weight:700}
+
+/* ---------- device rows ---------- */
+.dev{display:flex;align-items:center;gap:13px;padding:13px;border-radius:var(--r2);
+  background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);margin-bottom:10px;
+  transition:border-color .2s}
+.dev .ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;
+  background:#0b2015;border:1px solid var(--line2);transition:.2s}
+.dev .ico svg{width:21px;height:21px;stroke:var(--muted);fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 .dev .txt{flex:1;min-width:0}
-.dev .txt b{display:block;font-size:15px}
-.dev .txt small{color:var(--muted);font-size:12px}
-.sw{width:58px;height:32px;border-radius:999px;background:#20362a;border:1px solid var(--line);position:relative;cursor:pointer;transition:.2s;flex:none}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#7f9d8b;transition:.2s}
-.sw.on{background:rgba(53,208,127,.25);border-color:rgba(53,208,127,.6)}
-.sw.on::after{background:var(--green);transform:translateX(26px)}
-.dev.on .ico{background:rgba(53,208,127,.14);border-color:rgba(53,208,127,.45)}
-
-.i{display:inline-flex;align-items:center;justify-content:center}
-.i svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.logo svg{width:22px;height:22px;stroke:#04140c;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dev .ico svg{width:23px;height:23px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dev .txt b{display:block;font-size:14px;font-weight:800}
+.dev .txt small{color:var(--muted);font-size:11.5px;font-weight:600}
+.dev.on{border-color:rgba(56,217,136,.42)}
+.dev.on .ico{background:rgba(56,217,136,.15);border-color:rgba(56,217,136,.5);box-shadow:0 0 18px rgba(56,217,136,.15)}
 .dev.on .ico svg{stroke:var(--green)}
+.dev.on .txt small{color:var(--green)}
+.sw{width:54px;height:30px;border-radius:999px;background:#17301f;border:1px solid var(--line2);
+  position:relative;cursor:pointer;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#6f8f7b;transition:.2s}
+.sw.on{background:rgba(56,217,136,.3);border-color:rgba(56,217,136,.65)}
+.sw.on::after{background:var(--green);transform:translateX(24px);box-shadow:0 0 12px rgba(56,217,136,.6)}
+[dir="rtl"] .sw.on::after{transform:translateX(-24px)}
+.sw.locked{opacity:.45;cursor:not-allowed}
 
-.seg{display:flex;background:#0c1d15;border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
-.seg button{flex:1;padding:11px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-weight:800;font-size:14px;font-family:inherit}
-.seg button.on{background:var(--card2);color:var(--txt);box-shadow:0 2px 10px rgba(0,0,0,.35)}
-.seg button.on.auto{color:var(--green)}
-
-.note{font-size:12.5px;color:var(--muted);background:#0b1a13;border:1px dashed var(--line);border-radius:14px;padding:12px;margin-top:12px}
+/* ---------- misc ---------- */
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.mini div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+.mini small{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+.mini b{display:block;font-size:14px;margin-top:2px;font-weight:800}
+.note{font-size:12px;color:var(--muted);background:#0a1a13;border:1px dashed var(--line);border-radius:12px;
+  padding:11px 12px;margin-top:10px;line-height:1.6}
 .note b{color:var(--txt)}
-
-.shot{width:100%;border-radius:var(--r);border:1px solid var(--line);background:#0a1710;aspect-ratio:4/3;object-fit:cover;display:block}
-.gal{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
-.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#0a1710}
-
-.row{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.banner{display:none;gap:9px;align-items:flex-start;padding:12px 13px;border-radius:12px;margin-bottom:12px;
+  background:rgba(242,86,77,.1);border:1px solid rgba(242,86,77,.35);font-size:12.5px;font-weight:700;color:#ffd9d6}
+.banner.show{display:flex}
+.row{display:flex;align-items:center;gap:12px;padding:13px;border-radius:var(--r2);background:var(--card);
+  border:1px solid var(--line);margin-bottom:10px}
 .row .g{flex:1;min-width:0}
-.row b{display:block;font-size:14px}
-.row small{color:var(--muted);font-size:12px;display:block}
-input,select{font-family:inherit;font-size:14px;background:#0a1a12;border:1px solid var(--line);color:var(--txt);
-  border-radius:11px;padding:11px 12px;width:100%}
-input::placeholder{color:#5d7d69}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;
-  font-family:inherit;font-weight:800;font-size:14px;background:linear-gradient(145deg,var(--green),var(--green2));color:#04140c;width:100%;margin-top:10px}
-.btn.ghost{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+.row b{display:block;font-size:13.5px;font-weight:800}
+.row small{color:var(--muted);font-size:11.5px;display:block;margin-top:1px;font-weight:600}
+input,select{font-family:inherit;font-size:13.5px;background:#08170f;border:1px solid var(--line2);color:var(--txt);
+  border-radius:11px;padding:10px 12px;width:100%;font-weight:600}
+input::placeholder{color:var(--dim);font-weight:500}
+input:focus,select:focus{outline:none;border-color:rgba(56,217,136,.55)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:12px;
+  padding:12px 15px;font-weight:800;font-size:13.5px;cursor:pointer;
+  background:linear-gradient(145deg,#43e892,#149a58);color:#04170e;width:100%;margin-top:9px}
 .btn:active{transform:scale(.985)}
-
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chip{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:var(--card);
-  border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--muted)}
-.chip.on{border-color:rgba(53,208,127,.5);color:var(--green);background:rgba(53,208,127,.08)}
-.chip button{background:none;border:0;color:inherit;font-size:15px;padding:0 2px;font-family:inherit}
-
+.btn.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line2)}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.chip{display:flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:var(--card);
+  border:1px solid var(--line2);font-size:11.5px;font-weight:800;color:var(--muted)}
+.chip.on{border-color:rgba(56,217,136,.55);color:var(--green);background:rgba(56,217,136,.1)}
+.chip button{background:none;border:0;color:inherit;font-size:14px;padding:0 1px;cursor:pointer}
 .log{list-style:none;margin:0;padding:0}
-.log li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.log li{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
 .log li:last-child{border-bottom:0}
-.log b{color:var(--txt);font-weight:700}
-
-
-.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.mini div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
-.mini small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
-.mini b{display:block;font-size:15px;margin-top:3px}
-.modal{position:fixed;inset:0;background:rgba(3,10,7,.92);z-index:60;display:none;flex-direction:column;
+.log .badge{font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:rgba(56,217,136,.12);color:var(--green)}
+.log .badge.off{background:rgba(255,255,255,.06);color:var(--muted)}
+.log .t{margin-inline-start:auto;color:var(--dim);font-size:11px;font-weight:700}
+.empty{text-align:center;padding:26px 12px;color:var(--dim);font-size:12.5px;font-weight:700}
+.shot{width:100%;border-radius:var(--r2);border:1px solid var(--line);background:#08170f;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:10px}
+.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#08170f}
+.plantgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.pcard{padding:13px;border-radius:var(--r2);border:1px solid var(--line);cursor:pointer;
+  background:linear-gradient(180deg,var(--card),var(--card2));transition:.18s}
+.pcard.on{border-color:rgba(56,217,136,.55);background:linear-gradient(180deg,rgba(56,217,136,.12),var(--card2));
+  box-shadow:0 8px 24px rgba(56,217,136,.12)}
+.pcard .pt{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.pcard .pt b{font-size:15px;font-weight:800}
+.pcard .pt span{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
+.pcard.on .pt span{color:var(--green);border-color:rgba(56,217,136,.45);background:rgba(56,217,136,.1)}
+.prow{display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;color:var(--muted);font-weight:700}
+.prow b{color:var(--txt);font-weight:800}
+.modal{position:fixed;inset:0;background:rgba(3,10,7,.94);z-index:70;display:none;flex-direction:column;
   align-items:center;justify-content:center;padding:16px;gap:12px}
 .modal.show{display:flex}
-.modal video{width:100%;max-width:420px;border-radius:16px;border:1px solid var(--line);background:#000}
-.modal .row2{display:flex;gap:10px;width:100%;max-width:420px}
+.modal video{width:100%;max-width:440px;border-radius:14px;border:1px solid var(--line);background:#000}
+.modal .row2{display:flex;gap:10px;width:100%;max-width:440px}
 .modal .row2 .btn{margin-top:0}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(8,19,14,.94);backdrop-filter:blur(16px);
-  border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-.nav button{background:none;border:0;color:var(--muted);font-family:inherit;font-size:10px;font-weight:700;
-  padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:3px}
-.nav button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.nav button.on{color:var(--green)}
-.nav button.on svg{filter:drop-shadow(0 0 10px rgba(53,208,127,.45))}
-
-.toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(96px + env(safe-area-inset-bottom));
-  background:#16301f;border:1px solid var(--line);color:var(--txt);padding:11px 16px;border-radius:12px;font-size:13.5px;
-  font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:88vw;text-align:center}
+.toast{position:fixed;left:50%;transform:translate(-50%,18px);bottom:calc(92px + env(safe-area-inset-bottom));
+  background:var(--elev);border:1px solid var(--line2);color:var(--txt);padding:10px 16px;border-radius:11px;
+  font-size:12.5px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:88vw;text-align:center;
+  box-shadow:var(--shadow)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.err{border-color:rgba(242,86,77,.5);background:#2a1512}
+.toast.err{border-color:rgba(242,86,77,.55);background:#2a1512}
+
+/* ---------- desktop ---------- */
+@media (min-width:940px){
+  body{padding-bottom:26px}
+  .layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:26px;max-width:1240px;margin:0 auto;padding:18px}
+  header{position:static;background:none;border:0;backdrop-filter:none}
+  .hrow{padding:0 0 16px}
+  .wrap{max-width:none;padding:0}
+  nav{position:sticky;top:18px;height:calc(100vh - 36px);border:1px solid var(--line);border-radius:22px;
+    background:linear-gradient(180deg,var(--card),#0a1a12);padding:16px 12px;display:flex;flex-direction:column;gap:6px}
+  .nav{display:flex;flex-direction:column;gap:4px;max-width:none;margin:0}
+  .nav button{flex-direction:row;justify-content:flex-start;gap:11px;padding:11px 12px;border-radius:12px;font-size:13.5px}
+  .nav button.on{background:rgba(56,217,136,.12)}
+  .nav button.on::before{display:none}
+  .grid{grid-template-columns:repeat(4,1fr)}
+  .two{display:grid;grid-template-columns:1.15fr .85fr;gap:12px;align-items:start}
+  .chartbox{height:220px}
+  .hero{grid-template-columns:auto 1fr;padding:22px;gap:22px}
+  .hero .h1{font-size:20px}
+  .hero .h2{font-size:13px}
+  .ring,.ring svg{width:104px;height:104px}
+  .card .val{font-size:31px}
+}
+@media (max-width:360px){
+  .brand small{display:none}
+  .grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<header>
-  <div class="app">
-    <div class="hrow">
-      <div class="logo" data-ico="leaf"></div>
-      <div class="brand">HakimGrow<small>مزرعة ذكية — تحكم من الموبايل</small></div>
-      <div class="pill off" id="connPill"><span class="dot"></span><span id="connTxt">غير متصل</span></div>
+<div class="layout">
+
+  <nav>
+    <div class="nav">
+      <button class="on" data-v="v-home" onclick="location.hash='home'">
+        <svg viewBox="0 0 24 24"><path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9.6V21h13V9.6"/><path d="M9.8 21v-6h4.4v6"/></svg>
+        <span data-i18n="nav_home">الرئيسية</span></button>
+      <button data-v="v-ctrl" onclick="location.hash='ctrl'">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span data-i18n="nav_ctrl">التحكم</span></button>
+      <button data-v="v-cam" onclick="location.hash='cam'">
+        <svg viewBox="0 0 24 24"><path d="M3 8.5h4L9 6h6l2 2.5h4V20H3z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
+        <span data-i18n="nav_cam">الكاميرا</span></button>
+      <button data-v="v-plants" onclick="location.hash='plants'">
+        <svg viewBox="0 0 24 24"><path d="M12 21v-7"/><path d="M12 14c0-3.6 2.6-6.4 6.2-6.4C18.2 11.2 15.6 14 12 14z"/><path d="M12 16.4C12 13.4 9.9 11 6.5 11c0 3.4 2.1 5.4 5.5 5.4z"/></svg>
+        <span data-i18n="nav_plants">النباتات</span></button>
+      <button data-v="v-more" onclick="location.hash='more'">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M18 6l-1.8 1.8M7.8 16.2 6 18"/></svg>
+        <span data-i18n="nav_more">الإعدادات</span></button>
+    </div>
+  </nav>
+
+  <div class="main">
+    <header>
+      <div class="wrap">
+        <div class="hrow">
+          <div class="logo" data-ico="leaf"></div>
+          <div class="brand">HakimGrow<small data-i18n="brand_sub">لوحة المزرعة الذكية</small></div>
+          <div class="hright">
+            <button class="langbtn" id="langBtn" onclick="toggleLang()">EN</button>
+            <div class="pill off" id="connPill"><span class="dot"></span><span id="connTxt">—</span></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap">
+    <main>
+      <!-- ==================== الرئيسية ==================== -->
+      <section class="view active" id="v-home">
+        <div class="banner" id="banner"><span id="bannerTxt"></span></div>
+
+        <div class="hero">
+          <div class="ring">
+            <svg viewBox="0 0 92 92">
+              <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38d988"/><stop offset="100%" stop-color="#4aa8ff"/></linearGradient></defs>
+              <circle class="bgc" cx="46" cy="46" r="40" fill="none" stroke-width="8"/>
+              <circle class="fgc" id="ringFg" cx="46" cy="46" r="40" fill="none" stroke-width="8"
+                      stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+            </svg>
+            <div class="mid"><div><b id="scoreVal">--</b><small data-i18n="health">صحة المزرعة</small></div></div>
+          </div>
+          <div>
+            <div class="h1" id="heroTitle">—</div>
+            <div class="h2" id="heroSub">—</div>
+            <div class="tags" id="heroTags"></div>
+          </div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="sensors">الحساسات</h2><span id="lastUpd">—</span></div>
+        <div class="grid">
+          <div class="card" id="c-soil">
+            <div class="lbl"><span class="i" data-ico="drop"></span><span data-i18n="soil">رطوبة التربة</span></div>
+            <div class="val"><span id="v-soil">--</span><em>%</em></div>
+            <div class="foot"><span class="st" id="s-soil">—</span><span class="delta" id="dl-soil"></span></div>
+            <canvas id="ch-soil"></canvas>
+          </div>
+          <div class="card" id="c-temp">
+            <div class="lbl"><span class="i" data-ico="thermo"></span><span data-i18n="temp">حرارة الجو</span></div>
+            <div class="val"><span id="v-temp">--</span><em>°C</em></div>
+            <div class="foot"><span class="st" id="s-temp">—</span><span class="delta" id="dl-temp"></span></div>
+            <canvas id="ch-temp"></canvas>
+          </div>
+          <div class="card" id="c-hum">
+            <div class="lbl"><span class="i" data-ico="wind"></span><span data-i18n="hum">الرطوبة</span></div>
+            <div class="val"><span id="v-hum">--</span><em>%</em></div>
+            <div class="foot"><span class="st" id="s-hum">—</span><span class="delta" id="dl-hum"></span></div>
+            <canvas id="ch-hum"></canvas>
+          </div>
+          <div class="card" id="c-light">
+            <div class="lbl"><span class="i" data-ico="sun"></span><span data-i18n="light">الإضاءة</span></div>
+            <div class="val"><span id="v-light">--</span><em>lux</em></div>
+            <div class="foot"><span class="st" id="s-light">—</span><span class="delta" id="dl-light"></span></div>
+            <canvas id="ch-light"></canvas>
+          </div>
+        </div>
+
+        <div class="chartcard">
+          <div class="top">
+            <b data-i18n="trend">تطور القراءات</b>
+            <div class="seg" id="chartSeg">
+              <button class="on" data-k="soil" onclick="setChart('soil')" data-i18n="soil_s">تربة</button>
+              <button data-k="temp" onclick="setChart('temp')" data-i18n="temp_s">حرارة</button>
+              <button data-k="hum" onclick="setChart('hum')" data-i18n="hum_s">رطوبة</button>
+              <button data-k="light" onclick="setChart('light')" data-i18n="light_s">إضاءة</button>
+            </div>
+          </div>
+          <div class="chartbox"><canvas id="bigChart"></canvas></div>
+          <div class="legend"><span id="chMin">—</span><span id="chNow">—</span><span id="chMax">—</span></div>
+        </div>
+
+        <div class="two">
+          <div class="water">
+            <div class="head">
+              <b><span data-ico="tank" class="i"></span><span data-i18n="water">خزان المياه</span></b>
+              <span class="st" id="waterSt" style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.05)">—</span>
+            </div>
+            <div class="bar"><div class="fill" id="waterFill"></div></div>
+            <div class="meta"><span id="waterTxt">—</span><span id="plantName">—</span></div>
+          </div>
+          <div>
+            <div class="sect" style="margin:0 2px 9px"><h2 data-i18n="devices">الأجهزة</h2><span id="modeTxt">—</span></div>
+            <div id="devList"></div>
+          </div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="phone_node">الموبايل كعقدة</h2><span id="phoneHint"></span></div>
+        <div class="mini">
+          <div><small data-i18n="battery">البطارية</small><b id="p-batt">—</b></div>
+          <div><small data-i18n="network">الشبكة</small><b id="p-net">—</b></div>
+          <div><small data-i18n="distance">المسافة من المزرعة</small><b id="p-dist">—</b></div>
+          <div><small data-i18n="lux_phone">إضاءة الموبايل</small><b id="p-lux">—</b></div>
+        </div>
+      </section>
+
+      <!-- ==================== التحكم ==================== -->
+      <section class="view" id="v-ctrl">
+        <div class="sect" style="margin-top:2px"><h2 data-i18n="op_mode">وضع التشغيل</h2></div>
+        <div class="seg" style="margin-bottom:12px">
+          <button id="mAuto" class="on" onclick="setMode('AUTO')" data-i18n="auto">تلقائي</button>
+          <button id="mManual" onclick="setMode('MANUAL')" data-i18n="manual">يدوي</button>
+        </div>
+        <div class="note" id="modeNote">—</div>
+
+        <div class="sect"><h2 data-i18n="live_ctrl">التحكم المباشر</h2><span id="ctrlHint"></span></div>
+        <div class="dev" id="d-pump">
+          <div class="ico" data-ico="drop"></div>
+          <div class="txt"><b data-i18n="pump">مضخة المياه</b><small id="ds-pump">—</small></div>
+          <div class="sw" onclick="toggleDev('pump')"></div>
+        </div>
+        <div class="dev" id="d-fan">
+          <div class="ico" data-ico="fan"></div>
+          <div class="txt"><b data-i18n="fan">المروحة</b><small id="ds-fan">—</small></div>
+          <div class="sw" onclick="toggleDev('fan')"></div>
+        </div>
+        <div class="dev" id="dl-light">
+          <div class="ico" data-ico="bulb"></div>
+          <div class="txt"><b data-i18n="growlight">إضاءة النمو</b><small id="ds-light">—</small></div>
+          <div class="sw" onclick="toggleDev('light')"></div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="last_cmds">آخر الأوامر</h2><span id="ackTxt"></span></div>
+        <ul class="log" id="cmdLog"></ul>
+      </section>
+
+      <!-- ==================== الكاميرا ==================== -->
+      <section class="view" id="v-cam">
+        <div class="sect" style="margin-top:2px"><h2 data-i18n="last_shot">آخر صورة</h2><span id="camTime">—</span></div>
+        <img class="shot" id="camShot" alt="camera">
+        <button class="btn" onclick="captureNow()">
+          <svg viewBox="0 0 24 24"><path d="M3 8.5h4L9 6h6l2 2.5h4V20H3z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
+          <span data-i18n="capture_esp">التقط صورة من كاميرا ESP32</span></button>
+        <button class="btn ghost" onclick="openPhoneCam()">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><circle cx="12" cy="18" r="1"/></svg>
+          <span data-i18n="capture_phone">صوّر من كاميرا الموبايل</span></button>
+        <div class="sect"><h2 data-i18n="gallery">المعرض</h2><span id="galCount"></span></div>
+        <div class="gal" id="gal"></div>
+        <div class="note" data-i18n="cam_note">الكاميرا بتاخد صورة كل دقيقة وتبعت رابطها على نفس قناة MQTT.</div>
+      </section>
+
+      <!-- ==================== النباتات ==================== -->
+      <section class="view" id="v-plants">
+        <div class="sect" style="margin-top:2px"><h2 data-i18n="plants_title">النباتات والقيم المثالية</h2><span data-i18n="plants_hint">اختار النبات</span></div>
+        <div class="plantgrid" id="plantGrid"></div>
+        <div class="note" data-i18n="plants_note">القيم المثالية للتربة والحرارة والرطوبة والإضاءة بتتغير حسب النبات المختار، وكل التقييمات والتنبيهات بتتحسب عليها.</div>
+        <div class="sect"><h2 data-i18n="compare">مقارنة القراءة الحالية</h2></div>
+        <div id="plantCompare"></div>
+      </section>
+
+      <!-- ==================== الإعدادات ==================== -->
+      <section class="view" id="v-more">
+        <div class="sect" style="margin-top:2px"><h2 data-i18n="language">اللغة</h2><span data-i18n="language_hint">العربية افتراضي</span></div>
+        <div class="seg" style="margin-bottom:10px">
+          <button id="langAr" class="on" onclick="setLang('ar')">العربية</button>
+          <button id="langEn" onclick="setLang('en')">English</button>
+        </div>
+
+        <div class="sect"><h2 data-i18n="transport">طريقة الاتصال</h2></div>
+        <div class="seg" id="transportSeg" style="margin-bottom:10px">
+          <button id="tMqtt" onclick="setTransport('mqtt')">MQTT</button>
+          <button id="tFb" onclick="setTransport('firebase')">Firebase</button>
+          <button id="tFs" onclick="setTransport('firestore')">Firestore</button>
+          <button id="tDemo" onclick="setTransport('demo')" data-i18n="demo">ديمو</button>
+        </div>
+        <div class="note" id="transportNote">—</div>
+
+        <div class="sect"><h2 data-i18n="paired_devices">الأجهزة المربوطة</h2></div>
+        <div class="row" style="display:block">
+          <b data-i18n="device_id">معرّف الجهاز</b>
+          <small data-i18n="device_id_hint">نفس اللي مكتوب على شاشة الـ LCD أو السيريال</small>
+          <input id="devId" placeholder="hakimgrow-01" dir="ltr" style="margin-top:8px">
+          <button class="btn" onclick="saveDev()" data-i18n="pair">ربط الجهاز</button>
+          <div class="chips" id="devChips"></div>
+          <button class="btn ghost" onclick="copyPairLink()" data-i18n="copy_pair">انسخ رابط الربط</button>
+          <div class="note" id="pairNote">—</div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="mqtt_cfg">إعدادات MQTT</h2></div>
+        <div class="row" style="display:block">
+          <b data-i18n="broker">Broker (WebSocket)</b>
+          <small data-i18n="broker_hint">الافتراضي بروكر عام للتجربة</small>
+          <input id="brokerUrl" placeholder="wss://broker.hivemq.com:8884/mqtt" dir="ltr" style="margin-top:8px">
+          <button class="btn" onclick="saveBroker()" data-i18n="save_reconnect">حفظ وإعادة الاتصال</button>
+        </div>
+
+        <div class="sect"><h2 data-i18n="fb_cfg">Firebase (اختياري)</h2></div>
+        <div class="row" style="display:block">
+          <b>Realtime Database URL</b>
+          <small data-i18n="fb_hint">نفس قاعدة بيانات لوحة الويب</small>
+          <input id="dbUrl" placeholder="https://....firebaseio.com" dir="ltr" style="margin-top:8px">
+          <button class="btn ghost" onclick="saveCfg()" data-i18n="save">حفظ</button>
+          <button class="btn ghost" onclick="testConn()" data-i18n="test">اختبار الاتصال</button>
+          <div class="note" id="cfgNote">—</div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="farm_place">مكان المزرعة</h2></div>
+        <div class="row" style="display:block">
+          <b data-i18n="farm">مكان المزرعة</b>
+          <small data-i18n="farm_hint">المسافة بتتحسب من الموبايل للمكان ده وبتدخل في التنبيهات</small>
+          <input id="radius" type="number" placeholder="150" dir="ltr" style="margin-top:8px">
+          <button class="btn" onclick="setFarmHere()" data-i18n="set_here">حدد من موقعي الحالي</button>
+          <button class="btn ghost" onclick="clearFarm()" data-i18n="clear_place">مسح المكان</button>
+          <div class="note" id="farmNote">—</div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="plant">النبات</h2></div>
+        <div class="row">
+          <div class="g"><b data-i18n="plant_type">نوع النبات</b><small data-i18n="plant_hint">القيم المثالية بتتغير على حسبه</small></div>
+          <select id="plantSel" style="width:132px" onchange="setPlant(this.value)"></select>
+        </div>
+
+        <div class="sect"><h2 data-i18n="notifs">الإشعارات</h2></div>
+        <div class="row">
+          <div class="g"><b data-i18n="notif_on">تنبيهات الموبايل</b><small data-i18n="notif_hint">تربة ناشفة، حرارة عالية، جهاز فصل</small></div>
+          <div class="sw" id="swNotif" onclick="toggleNotif()"></div>
+        </div>
+
+        <div class="sect"><h2 data-i18n="about">عن التطبيق</h2></div>
+        <div class="note" id="aboutNote">—</div>
+        <div class="note" id="buildNote">v2.0 · IoT Mobile Technology</div>
+      </section>
+    </main>
     </div>
   </div>
-</header>
-
-<div class="app">
-<main>
-  <!-- ================= الرئيسية ================= -->
-  <section class="view active" id="v-home">
-    <div class="banner" id="banner"><span id="bannerTxt"></span></div>
-
-    <div class="sect"><h2>الحساسات</h2><span id="lastUpd">—</span></div>
-    <div class="grid">
-      <div class="card" id="c-soil">
-        <div class="lbl"><span class="i" data-ico="drop"></span> رطوبة التربة</div>
-        <div class="val"><span id="v-soil">--</span><em>%</em></div>
-        <div class="st" id="s-soil">—</div>
-        <canvas id="ch-soil"></canvas>
-      </div>
-      <div class="card" id="c-temp">
-        <div class="lbl"><span class="i" data-ico="thermo"></span> حرارة الجو</div>
-        <div class="val"><span id="v-temp">--</span><em>°C</em></div>
-        <div class="st" id="s-temp">—</div>
-        <canvas id="ch-temp"></canvas>
-      </div>
-      <div class="card" id="c-hum">
-        <div class="lbl"><span class="i" data-ico="wind"></span> الرطوبة</div>
-        <div class="val"><span id="v-hum">--</span><em>%</em></div>
-        <div class="st" id="s-hum">—</div>
-        <canvas id="ch-hum"></canvas>
-      </div>
-      <div class="card" id="c-light">
-        <div class="lbl"><span class="i" data-ico="sun"></span> الإضاءة</div>
-        <div class="val"><span id="v-light">--</span><em>lux</em></div>
-        <div class="st" id="s-light">—</div>
-        <canvas id="ch-light"></canvas>
-      </div>
-    </div>
-
-    <div class="card water">
-      <div class="lbl"><span class="i" data-ico="tank"></span> خزان المياه</div>
-      <div class="bar"><div class="fill" id="waterFill"></div></div>
-      <div class="meta"><span id="waterTxt">—</span><span id="plantName">—</span></div>
-    </div>
-
-
-    <div class="sect"><h2>الموبايل في النظام</h2><span id="phoneHint">بيقرأ من الموبايل</span></div>
-    <div class="mini">
-      <div><small>البطارية</small><b id="p-batt">—</b></div>
-      <div><small>الشبكة</small><b id="p-net">—</b></div>
-      <div><small>المسافة من المزرعة</small><b id="p-dist">—</b></div>
-      <div><small>إضاءة الموبايل</small><b id="p-lux">—</b></div>
-    </div>
-
-    <div class="sect"><h2>الأجهزة</h2><span id="modeTxt">—</span></div>
-    <div id="devList"></div>
-  </section>
-
-  <!-- ================= التحكم ================= -->
-  <section class="view" id="v-ctrl">
-    <div class="sect"><h2>وضع التشغيل</h2></div>
-    <div class="seg">
-      <button id="mAuto" class="auto on" onclick="setMode('AUTO')">تلقائي</button>
-      <button id="mManual" onclick="setMode('MANUAL')">يدوي</button>
-    </div>
-    <div class="note" id="modeNote"></div>
-
-    <div class="sect"><h2>التحكم المباشر</h2><span id="ctrlHint"></span></div>
-    <div class="dev" id="d-pump">
-      <div class="ico" data-ico="drop"></div>
-      <div class="txt"><b>مضخة المياه</b><small id="ds-pump">مقفولة</small></div>
-      <div class="sw" onclick="toggleDev('pump')"></div>
-    </div>
-    <div class="dev" id="d-fan">
-      <div class="ico" data-ico="fan"></div>
-      <div class="txt"><b>المروحة</b><small id="ds-fan">مقفولة</small></div>
-      <div class="sw" onclick="toggleDev('fan')"></div>
-    </div>
-    <div class="dev" id="d-light">
-      <div class="ico" data-ico="bulb"></div>
-      <div class="txt"><b>إضاءة النمو</b><small id="ds-light">مقفولة</small></div>
-      <div class="sw" onclick="toggleDev('light')"></div>
-    </div>
-
-    <div class="sect"><h2>آخر الأوامر</h2><span id="ackTxt"></span></div>
-    <ul class="log" id="cmdLog"><li><span>لسه مفيش أوامر</span></li></ul>
-  </section>
-
-  <!-- ================= الكاميرا ================= -->
-  <section class="view" id="v-cam">
-    <div class="sect"><h2>آخر صورة</h2><span id="camTime">—</span></div>
-    <img class="shot" id="camShot" alt="آخر صورة من الكاميرا"
-         src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%230a1710'/><text x='200' y='155' fill='%235d7d69' font-size='15' text-anchor='middle' font-family='sans-serif'>لا توجد صورة بعد</text></svg>">
-    <button class="btn" onclick="captureNow()">التقط صورة من كاميرا ESP32</button>
-    <button class="btn ghost" onclick="openPhoneCam()">صوّر من كاميرا الموبايل</button>
-    <div class="sect"><h2>المعرض</h2><span id="galCount"></span></div>
-    <div class="gal" id="gal"></div>
-    <div class="note">الكاميرا بتاخد صورة كل دقيقة وبتبعت رابطها. الصور بترفع على imgbb والرابط بيتخزن في قاعدة البيانات.</div>
-  </section>
-
-  <!-- ================= الإعدادات ================= -->
-  <section class="view" id="v-more">
-    <div class="sect"><h2>طريقة الاتصال</h2></div>
-    <div class="seg" id="transportSeg">
-      <button id="tMqtt" onclick="setTransport('mqtt')">MQTT</button>
-      <button id="tFb" onclick="setTransport('firebase')">Firebase</button>
-      <button id="tDemo" onclick="setTransport('demo')">ديمو</button>
-    </div>
-    <div class="note" id="transportNote"></div>
-
-    <div class="sect"><h2>الأجهزة المربوطة</h2></div>
-    <div class="row" style="display:block">
-      <b>معرّف الجهاز</b>
-      <small>نفس اللي مكتوب في السيريال / على شاشة الـ LCD</small>
-      <input id="devId" placeholder="hakimgrow-01" dir="ltr" style="margin-top:8px">
-      <button class="btn" onclick="saveDev()">ربط الجهاز</button>
-      <div class="chips" id="devChips"></div>
-      <button class="btn ghost" onclick="copyPairLink()">انسخ رابط الربط</button>
-      <div class="note" id="pairNote">رابط الربط بيخلي أي موبايل يفتح التطبيق مربوط على نفس الجهاز. تقدر تحوّله QR من أي مولد QR وتلزقه على الجهاز.</div>
-    </div>
-
-    <div class="sect"><h2>إعدادات MQTT</h2></div>
-    <div class="row" style="display:block">
-      <b>Broker (WebSocket)</b>
-      <small>الافتراضي: بروكر عام للتجربة</small>
-      <input id="brokerUrl" placeholder="wss://broker.hivemq.com:8884/mqtt" dir="ltr" style="margin-top:8px">
-      <button class="btn" onclick="saveBroker()">حفظ وإعادة الاتصال</button>
-    </div>
-
-    <div class="sect"><h2>إعدادات Firebase (اختياري)</h2></div>
-    <div class="row" style="display:block">
-      <b>Realtime Database URL</b>
-      <small>لو عايز نفس لوحة الويب تشتغل معاك</small>
-      <input id="dbUrl" placeholder="https://....firebaseio.com" dir="ltr" style="margin-top:8px">
-      <button class="btn ghost" onclick="saveCfg()">حفظ</button>
-      <button class="btn ghost" onclick="testConn()">اختبار الاتصال</button>
-      <div class="note" id="cfgNote">—</div>
-    </div>
-
-    <div class="sect"><h2>الموبايل كعقدة</h2></div>
-    <div class="row" style="display:block">
-      <b>مكان المزرعة</b>
-      <small>المسافة بتتحسب من الموبايل للمكان ده، وبتدخل في التنبيهات</small>
-      <input id="radius" type="number" placeholder="نطاق بالمتر (150)" dir="ltr" style="margin-top:8px">
-      <button class="btn" onclick="setFarmHere()">حدد مكان المزرعة من موقعي الحالي</button>
-      <button class="btn ghost" onclick="clearFarm()">مسح المكان</button>
-      <div class="note" id="farmNote">مفيش مكان محدد.</div>
-    </div>
-    <div class="row" style="display:block">
-      <b>مفتاح imgbb</b>
-      <small>عشان صور كاميرا الموبايل تترفع وتظهر في نفس المعرض</small>
-      <input id="imgbbKey" placeholder="imgbb API key" dir="ltr" style="margin-top:8px">
-      <button class="btn ghost" onclick="saveImgbb()">حفظ</button>
-    </div>
-
-    <div class="sect"><h2>النبات</h2></div>
-    <div class="row">
-      <div class="g"><b>نوع النبات</b><small>القيم المثالية بتتغير على حسبه</small></div>
-      <select id="plantSel" style="width:130px" onchange="setPlant(this.value)"></select>
-    </div>
-
-    <div class="sect"><h2>الإشعارات</h2></div>
-    <div class="row">
-      <div class="g"><b>تنبيهات الموبايل</b><small>تربة ناشفة، حرارة عالية، جهاز فصل</small></div>
-      <div class="sw" id="swNotif" onclick="toggleNotif()"></div>
-    </div>
-
-    <div class="sect"><h2>عن التطبيق</h2></div>
-    <div class="note">
-      <b>HakimGrow Mobile</b> — تطبيق ويب تقدمي (PWA) لمشروع المزرعة الذكية.<br>
-      بيتكلم مع الجهاز عن طريق MQTT (WebSocket)، بيقرأ الحساسات، بيتحكم في المضخة والمروحة والإضاءة،
-      وبيبعت تنبيهات على الموبايل. يشتغل أوفلاين وينفع يتثبّت على الشاشة الرئيسية.
-    </div>
-    <div class="note" id="buildNote">الإصدار 1.0 — IoT Mobile Technology</div>
-  </section>
-</main>
 </div>
 
 <div class="modal" id="camModal">
   <video id="camVideo" autoplay playsinline muted></video>
   <div class="row2">
-    <button class="btn" onclick="shootPhone()">التقط</button>
-    <button class="btn ghost" onclick="closePhoneCam()">إلغاء</button>
+    <button class="btn" onclick="shootPhone()" data-i18n="shoot">التقط</button>
+    <button class="btn ghost" onclick="closePhoneCam()" data-i18n="cancel">إلغاء</button>
   </div>
 </div>
-
-<nav>
-  <div class="nav">
-    <button class="on" data-v="v-home" onclick="location.hash='home'">
-      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>الرئيسية</button>
-    <button data-v="v-ctrl" onclick="location.hash='ctrl'">
-      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>التحكم</button>
-    <button data-v="v-cam" onclick="location.hash='cam'">
-      <svg viewBox="0 0 24 24"><path d="M3 8h4l2-2h6l2 2h4v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg>الكاميرا</button>
-    <button data-v="v-more" onclick="location.hash='more'">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>الإعدادات</button>
-  </div>
-</nav>
 <div class="toast" id="toast"></div>
 
 <script>
 /* =====================================================================
-   HakimGrow Mobile — PWA لمشروع المزرعة الذكية
-   الطبقات:
-     1) واجهة موبايل (HTML/CSS/JS بدون مكتبات)
-     2) نقل البيانات: MQTT over WebSocket  أو  Firebase RTDB  أو  ديمو
-     3) إشعارات + تخزين مؤقت أوفلاين + طابور أوامر
+   HakimGrow — لوحة المزرعة الذكية (PWA)
+   طبقات: 1) واجهة  2) نقل: MQTT-over-WSS / Firebase RTDB / ديمو
+          3) إشعارات + تخزين أوفلاين + طابور أوامر
    ===================================================================== */
-
 const PLANTS = {
-  mint:    {name:'نعناع',  soil:55, temp:25, hum:65, light:500},
-  basil:   {name:'ريحان',  soil:50, temp:24, hum:60, light:450},
-  tomato:  {name:'طماطم',  soil:60, temp:26, hum:65, light:600},
-  lettuce: {name:'خس',     soil:65, temp:20, hum:70, light:400}
+  mint:    {ar:'نعناع',  en:'Mint',    soil:55, temp:25, hum:65, light:500},
+  basil:   {ar:'ريحان',  en:'Basil',   soil:50, temp:24, hum:60, light:450},
+  tomato:  {ar:'طماطم',  en:'Tomato',  soil:60, temp:26, hum:65, light:600},
+  lettuce: {ar:'خس',     en:'Lettuce', soil:65, temp:20, hum:70, light:400}
+};
+
+const STR = {
+  brand_sub:['لوحة المزرعة الذكية','Smart farm dashboard'],
+  nav_home:['الرئيسية','Home'], nav_ctrl:['التحكم','Control'], nav_cam:['الكاميرا','Camera'],
+  nav_plants:['النباتات','Crops'], nav_more:['الإعدادات','Settings'],
+  plants_title:['النباتات والقيم المثالية','Crops and ideal ranges'], plants_hint:['اختار النبات','Pick a crop'],
+  plants_note:['القيم المثالية للتربة والحرارة والرطوبة والإضاءة بتتغير حسب النبات المختار، وكل التقييمات والتنبيهات بتتحسب عليها.','Ideal soil, temperature, humidity and light follow the selected crop; every rating and alert is measured against it.'],
+  compare:['مقارنة القراءة الحالية','Current reading vs ideal'], selected:['مختار','Selected'], choose:['اختار','Choose'],
+  range_soil:['التربة','Soil'], range_temp:['الحرارة','Temp'], range_hum:['الرطوبة','Humidity'], range_light:['الإضاءة','Light'],
+  cur:['الحالي','now'], ideal_val:['المثالي','ideal'],
+  pill_fs:['Firestore متصل','Firestore online'],
+  t_fs_note:['Firestore (REST) — بيقرأ من مشروع hakimgrow-724ee مباشرة من غير SDK.','Firestore over REST — reads the hakimgrow-724ee project directly, no SDK.'],
+  fs_empty:['مشروعك على Firestore فاضي — مفيش قراءات حقيقية لسه، فالتطبيق بيعرض محاكاة.','Your Firestore project is empty — there are no real readings yet, so the app is showing simulated data.'],
+  no_real_data:['بيانات محاكاة — مفيش قراءات حقيقية من الجهاز','Simulated data — no real readings from the device'],
+  health:['صحة المزرعة','Farm health'], sensors:['الحساسات','Sensors'],
+  soil:['رطوبة التربة','Soil moisture'], temp:['حرارة الجو','Air temperature'], hum:['الرطوبة','Humidity'], light:['الإضاءة','Light'],
+  soil_s:['تربة','Soil'], temp_s:['حرارة','Temp'], hum_s:['رطوبة','Humid'], light_s:['إضاءة','Light'],
+  trend:['تطور القراءات','Reading trend'], water:['خزان المياه','Water tank'], devices:['الأجهزة','Devices'],
+  phone_node:['الموبايل كعقدة','Phone as a node'], battery:['البطارية','Battery'], network:['الشبكة','Network'],
+  distance:['المسافة من المزرعة','Distance to farm'], lux_phone:['إضاءة الموبايل','Phone light'],
+  op_mode:['وضع التشغيل','Operating mode'], auto:['تلقائي','Auto'], manual:['يدوي','Manual'],
+  live_ctrl:['التحكم المباشر','Direct control'], pump:['مضخة المياه','Water pump'], fan:['المروحة','Fan'],
+  growlight:['إضاءة النمو','Grow light'], last_cmds:['آخر الأوامر','Recent commands'],
+  last_shot:['آخر صورة','Latest photo'], capture_esp:['التقط صورة من كاميرا ESP32','Capture from the ESP32 camera'],
+  capture_phone:['صوّر من كاميرا الموبايل','Take a photo with the phone'], gallery:['المعرض','Gallery'],
+  cam_note:['الكاميرا بتاخد صورة كل دقيقة وتبعت رابطها على نفس قناة MQTT.','The camera takes a photo every minute and publishes its link on the same MQTT channel.'],
+  language:['اللغة','Language'], language_hint:['العربية افتراضي','Arabic is the default'],
+  transport:['طريقة الاتصال','Data transport'], demo:['ديمو','Demo'],
+  paired_devices:['الأجهزة المربوطة','Paired devices'], device_id:['معرّف الجهاز','Device ID'],
+  device_id_hint:['نفس اللي مكتوب على شاشة الـ LCD أو السيريال','Same ID shown on the LCD / serial'],
+  pair:['ربط الجهاز','Pair device'], copy_pair:['انسخ رابط الربط','Copy pairing link'],
+  mqtt_cfg:['إعدادات MQTT','MQTT settings'], broker:['Broker (WebSocket)','Broker (WebSocket)'],
+  broker_hint:['الافتراضي بروكر عام للتجربة','Default is a public test broker'],
+  save_reconnect:['حفظ وإعادة الاتصال','Save and reconnect'],
+  fb_cfg:['Firebase (اختياري)','Firebase (optional)'], fb_hint:['نفس قاعدة بيانات لوحة الويب','Same database as the web dashboard'],
+  save:['حفظ','Save'], test:['اختبار الاتصال','Test connection'],
+  farm_place:['مكان المزرعة','Farm location'], farm:['مكان المزرعة','Farm location'],
+  farm_hint:['المسافة بتتحسب من الموبايل للمكان ده وبتدخل في التنبيهات','Distance from the phone to this point feeds the alerts'],
+  set_here:['حدد من موقعي الحالي','Set from my location'], clear_place:['مسح المكان','Clear location'],
+  plant:['النبات','Crop'], plant_type:['نوع النبات','Crop type'], plant_hint:['القيم المثالية بتتغير على حسبه','Ideal ranges follow the crop'],
+  notifs:['الإشعارات','Notifications'], notif_on:['تنبيهات الموبايل','Phone alerts'],
+  notif_hint:['تربة ناشفة، حرارة عالية، جهاز فصل','Dry soil, high heat, device offline'],
+  about:['عن التطبيق','About'], shoot:['التقط','Capture'], cancel:['إلغاء','Cancel'],
+  ideal:['مثالية','Optimal'], dry:['ناشفة','Too dry'], drying:['قريبة تنشف','Drying'], wet:['زيادة مياه','Too wet'],
+  hot:['حر','Too hot'], warm:['دافي','Warm'], cold:['بارد','Cold'], dryair:['جفاف','Too dry'],
+  lowhum:['قليلة','Low'], highhum:['عالية','High'], dark:['ضعيفة','Low'], dim:['قليلة','Dim'], bright:['قوية','Bright'], oklight:['مناسبة','Good'],
+  on:['شغالة','Running'], off:['مقفولة','Off'], now:['الآن','now'], sec_ago:['قبل {n} ثانية','{n}s ago'], min_ago:['قبل {n} دقيقة','{n}m ago'],
+  tank_low:['منخفض','Low'], tank_mid:['متوسط','Medium'], tank_high:['مرتفع','High'],
+  level:['المستوى: {v}','Level: {v}'], crop:['النبات: {v}','Crop: {v}'],
+  auto_note:['الوضع التلقائي: الجهاز بيقرر لوحده حسب الحساسات. التحكم اليدوي مقفول.','Auto mode: the device decides from the sensors. Manual control is locked.'],
+  manual_note:['الوضع اليدوي: الأوامر بتنفذ فورًا، والجهاز مش هيشغّل حاجة من نفسه.','Manual mode: commands run immediately and the device acts only on them.'],
+  unlock_first:['اقفل التلقائي الأول','Switch to manual first'],
+  no_cmds:['لسه مفيش أوامر','No commands yet'],
+  pill_demo:['محاكاة','Simulated'], pill_connecting:['بيتصل...','Connecting...'],
+  pill_mqtt:['MQTT متصل','MQTT online'], pill_fb:['Firebase متصل','Firebase online'],
+  pill_off:['غير متصل','Offline'], pill_devoff:['الجهاز فصل','Device offline'],
+  t_mqtt_note:['MQTT over WebSocket — أسرع استجابة للتحكم اللحظي.','MQTT over WebSocket — lowest latency for live control.'],
+  t_fb_note:['Firebase Realtime Database — نفس قاعدة بيانات لوحة الويب.','Firebase Realtime Database — same database as the web dashboard.'],
+  t_demo_note:['وضع الديمو: بيانات محاكاة حقيقية الشكل من غير هاردوير — مناسب للعرض.','Demo mode: realistic simulated data with no hardware — made for showing the project.'],
+  t_mqtt_ok:['متصل بالبروكر: {b} — الجهاز: {d}','Connected to {b} — device {d}'],
+  t_need_db:['اكتب رابط قاعدة البيانات الأول.','Enter the database URL first.'],
+  t_load_fail:['مش قادر أحمّل مكتبة MQTT (محتاج إنترنت أول مرة). رجعنا للديمو.','Could not load the MQTT library (needs internet once). Falling back to demo.'],
+  pairing:['رابط الربط بيخلي أي موبايل يفتح التطبيق مربوط على نفس الجهاز.','The pairing link opens the app already bound to this device.'],
+  farm_none:['مفيش مكان محدد — التنبيهات مش هتعرف إنت بعيد ولا قريب.','No farm location set — alerts cannot tell if you are near.'],
+  farm_set:['المزرعة محددة — النطاق {r} متر.','Farm set — radius {r} m.'],
+  in_farm:['إنت في المزرعة','You are at the farm'], away:['إنت بعيد عن المزرعة','You are away from the farm'],
+  notif_on_toast:['الإشعارات شغالة','Alerts on'], notif_off_toast:['الإشعارات اتقفلت','Alerts off'],
+  notif_denied:['المتصفح رفض الإشعارات','The browser blocked notifications'],
+  notif_unsupported:['الإشعارات مش مدعومة هنا','Notifications are not supported here'],
+  geo_unsupported:['المتصفح مش بيدعم تحديد الموقع','This browser has no geolocation'],
+  geo_fail:['مش قادر أجيب الموقع: {e}','Could not get the location: {e}'],
+  cam_fail:['مش قادر أفتح الكاميرا: {e}','Could not open the camera: {e}'],
+  shot_taken:['الصورة اتاخدت','Photo taken'], upload_fail:['الرفع فشل','Upload failed'],
+  demo_shot:['صورة تجريبية (ديمو)','Demo photo'], demo_cmd_on:['تم التشغيل (ديمو)','Switched on (demo)'],
+  demo_cmd_off:['تم الإيقاف (ديمو)','Switched off (demo)'],
+  cmd_sent:['تم إرسال الأمر','Command sent'], no_conn_q:['مفيش اتصال — الأمر اتخزن وهيتنفذ لما يرجع','Offline — the command is queued and runs when the link is back'],
+  queued_done:['اتنفذت {n} أوامر كانت متخزنة','Ran {n} queued commands'],
+  mode_auto_toast:['الوضع التلقائي','Auto mode'], mode_manual_toast:['الوضع اليدوي','Manual mode'],
+  dev_saved:['الجهاز: {v}','Device: {v}'], need_dev:['اكتب معرّف الجهاز','Enter the device ID'],
+  copied:['الرابط اتنسخ — اعمله QR من أي مولد','Link copied — turn it into a QR with any generator'],
+  saved:['اتحفظ','Saved'], need_url:['اكتب الرابط الأول','Enter the URL first'],
+  testing:['بختبر...','Testing...'], test_ok:['الرابط شغال وقابل للقراءة.','The URL works and is readable.'],
+  test_403:['الرابط صح بس القواعد مانعة القراءة.','The URL is right but the rules block reading.'],
+  test_other:['رد غير متوقع: HTTP {s}','Unexpected reply: HTTP {s}'], test_fail:['مش قادر أوصل: {e}','Cannot reach it: {e}'],
+  no_photo:['لا توجد صورة بعد','No photo yet'], gal_empty:['مفيش صور في المعرض بعد','No photos yet'],
+  ack:['تأكيد الجهاز: {t}','Device ack: {t}'], no_reading:['—','—'],
+  alert_dry:['التربة ناشفة ({v}%) — شغّل المضخة','Soil is dry ({v}%) — run the pump'],
+  alert_hot:['الحرارة عالية ({v}°) — شغّل المروحة','Temperature is high ({v}°) — run the fan'],
+  alert_tank:['مستوى المياه في الخزان منخفض','Water tank level is low'],
+  alert_stale:['الجهاز مش بيبعت بيانات من أكتر من دقيقتين','No data from the device for over two minutes'],
+  alert_off:['الجهاز مش متصل بالبروكر','The device is not connected to the broker'],
+  alert_title:['HakimGrow — تنبيه','HakimGrow — alert'], away_prefix:['إنت بعيد عن المزرعة · ','You are away from the farm · '],
+  about_txt:['تطبيق ويب تقدمي (PWA) لمشروع المزرعة الذكية. بيتكلم مع الجهاز عن طريق MQTT over WebSocket أو Firebase، بيقرأ الحساسات، بيتحكم في المضخة والمروحة والإضاءة، وبيبعت تنبيهات على الموبايل. يشتغل أوفلاين وينفع يتثبت على الشاشة الرئيسية.','A progressive web app (PWA) for the smart farm project. It talks to the node over MQTT/WebSocket or Firebase, reads the sensors, controls the pump, fan and grow light, and pushes phone alerts. It works offline and installs to the home screen.'],
+  photo_unavail:['الصورة مش متاحة','Photo unavailable'],
+  chart_min:['الأقل {v}','min {v}'], chart_max:['الأعلى {v}','max {v}'], chart_now:['الحالي {v}','now {v}'],
+  updated:['آخر تحديث {v}','updated {v}']
 };
 
 const LS = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  get(k,d){ try{ const v = localStorage.getItem(k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let L = LS.get('hg_lang','ar');
+const T = (k, vars) => {
+  const row = STR[k] || [k,k];
+  let s = row[L==='en'?1:0];
+  if(vars) Object.keys(vars).forEach(v => s = s.replace('{'+v+'}', vars[v]));
+  return s;
 };
 
 const S = {
-  transport: LS.get('hg_transport', 'demo'),      // demo | mqtt | firebase
-  dev: LS.get('hg_dev', 'hakimgrow-01'),
-  broker: LS.get('hg_broker', 'wss://broker.hivemq.com:8884/mqtt'),
-  dbUrl: LS.get('hg_db', ''),
-  plant: LS.get('hg_plant', 'mint'),
-  notif: LS.get('hg_notif', false),
-  mode: 'AUTO',
+  transport: LS.get('hg_transport','demo'),
+  dev: LS.get('hg_dev','hakimgrow-01'),
+  broker: LS.get('hg_broker','wss://broker.hivemq.com:8884/mqtt'),
+  dbUrl: LS.get('hg_db',''),
+  plant: LS.get('hg_plant','mint'),
+  notif: LS.get('hg_notif',false),
+  mode:'AUTO',
   devices:{pump:false, fan:false, light:false},
   sensors:{soil:null, temp:null, hum:null, light:null, water:null},
-  ts: 0,
-  connected: false,
-  online: false,          // الجهاز نفسه (presence)
+  ts:0, connected:false, online:false,
   hist:{soil:[], temp:[], hum:[], light:[]},
-  lastAlertKey:'',
-  mq:null, db:null, demoTimer:null,
-  cmds:[]
+  chart:'soil', lastAlertKey:'', mq:null, db:null, demoTimer:null, cmds:[]
 };
+const P = {batt:null, charging:false, net:'', lux:null, lat:null, lng:null, dist:null};
 
-/* ---------------------------- أدوات ---------------------------- */
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const nf = v => (v===null||v===undefined||isNaN(v)) ? '--' : (Math.round(v*10)/10);
-const nowT = () => new Date().toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const nowT = () => new Date().toLocaleTimeString(L==='en'?'en-GB':'ar-EG', {hour:'2-digit', minute:'2-digit'});
 
 let toastT;
 function toast(msg, err){
-  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err?' err':'');
+  const t = $('toast'); if(!t) return;
+  t.textContent = msg; t.className = 'toast show' + (err?' err':'');
   clearTimeout(toastT); toastT = setTimeout(()=> t.className='toast', 2600);
 }
 
+/* ---------------- icons ---------------- */
 const ICONS = {
-  leaf:  '<path d="M12 12V6"/><path d="M12 6c0-2 1.6-3.5 3.6-3.5C15.6 4.5 14 6 12 6z"/><path d="M12 8.2C12 6.2 10.4 4.7 8.4 4.7 8.4 6.7 10 8.2 12 8.2z"/><path d="M7 13h10l-1.2 6.4a2 2 0 0 1-2 1.6h-3.6a2 2 0 0 1-2-1.6z"/>',
+  leaf:  '<path d="M12 12.5V7"/><path d="M12 7c0-2.2 1.7-3.8 3.9-3.8C15.9 5.4 14.2 7 12 7z"/><path d="M12 9.2C12 7 10.3 5.4 8.1 5.4 8.1 7.6 9.8 9.2 12 9.2z"/><path d="M7 13.4h10l-1.2 6.2a2 2 0 0 1-2 1.6h-3.6a2 2 0 0 1-2-1.6z"/>',
   drop:  '<path d="M12 3s6 6.4 6 10.4A6 6 0 0 1 6 13.4C6 9.4 12 3 12 3z"/>',
   thermo:'<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v6"/>',
   wind:  '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
@@ -430,21 +704,38 @@ function paintIcons(){
   });
 }
 
-/* ---------------------------- توجيه الصفحات ---------------------------- */
-const VIEWS = {home:'v-home', ctrl:'v-ctrl', cam:'v-cam', sim:'v-sim', more:'v-more'};
-function go(id, btn){
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id===id));
-  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b===btn));
-  window.scrollTo({top:0,behavior:'smooth'});
+/* ---------------- language ---------------- */
+function applyLang(){
+  const rtl = L !== 'en';
+  document.documentElement.lang = L;
+  document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = T(el.getAttribute('data-i18n')); });
+  $('langBtn').textContent = rtl ? 'EN' : 'ع';
+  $('langAr').classList.toggle('on', rtl);
+  $('langEn').classList.toggle('on', !rtl);
+  $('aboutNote').textContent = T('about_txt');
+  document.title = rtl ? 'HakimGrow — لوحة المزرعة الذكية' : 'HakimGrow — Smart farm dashboard';
+  document.querySelectorAll('.nav button').forEach(b=>{
+    const sp = b.querySelector('span'); if(sp && sp.dataset.i18n) sp.textContent = T(sp.dataset.i18n);
+  });
+  paint(); paintTransport(); paintFarm(); renderGallery(); renderCmdLog();
 }
+function setLang(l){ L = l; LS.set('hg_lang', l); applyLang(); toast(l==='en'?'English':'العربية'); }
+function toggleLang(){ setLang(L==='en'?'ar':'en'); }
+
+/* ---------------- routing ---------------- */
+const VIEWS = {home:'v-home', ctrl:'v-ctrl', cam:'v-cam', plants:'v-plants', more:'v-more'};
 function route(){
   const key = (location.hash||'#home').replace('#','');
   const id = VIEWS[key] || 'v-home';
-  go(id, [...document.querySelectorAll('.nav button')].find(b=>b.dataset.v===id));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id===id));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===id));
+  window.scrollTo({top:0, behavior:'smooth'});
+  if(id === 'v-home') drawAll();
 }
 window.addEventListener('hashchange', route);
 
-/* ---------------------------- البيانات ---------------------------- */
+/* ---------------- data ---------------- */
 function normalize(raw){
   if(!raw || typeof raw !== 'object') return null;
   const soil  = raw.soil_moisture ?? raw.soil ?? null;
@@ -462,19 +753,16 @@ function normalize(raw){
     water: water === null ? null : Number(water)
   };
 }
-
-function applySensors(raw, ts){
-  const v = normalize(raw);
-  if(!v) return;
-  S.sensors = v;
-  S.ts = ts || Date.now();
-  S.online = true;
+function pushHist(v){
   Object.keys(S.hist).forEach(k=>{
-    if(v[k]!==null && !isNaN(v[k])){ S.hist[k].push(v[k]); if(S.hist[k].length>40) S.hist[k].shift(); }
+    if(v[k] !== null && !isNaN(v[k])){ S.hist[k].push(v[k]); if(S.hist[k].length>60) S.hist[k].shift(); }
   });
-  paint();
 }
-
+function applySensors(raw, ts){
+  const v = normalize(raw); if(!v) return;
+  S.sensors = v; S.ts = ts || Date.now(); S.online = true;
+  pushHist(v); paint();
+}
 function applyState(raw){
   if(!raw || typeof raw !== 'object') return;
   ['pump','fan','light'].forEach(k=>{
@@ -484,132 +772,269 @@ function applyState(raw){
   paint();
 }
 
-/* ---------------------------- الرسم ---------------------------- */
+/* ---------------- charts ---------------- */
+const COLORS = {soil:'#4aa8ff', temp:'#f2564d', hum:'#38d988', light:'#f5b642'};
 function drawSpark(id, arr, color){
   const c = $(id); if(!c) return;
   const dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth || 140, h = 34;
+  const w = c.clientWidth || 130, h = c.clientHeight || 38;
   c.width = w*dpr; c.height = h*dpr;
   const ctx = c.getContext('2d');
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,w,h);
-  if(arr.length === 0) return;
-  const data = arr.length === 1 ? [arr[0], arr[0]] : arr;   // نقطة واحدة = خط أفقي
-  const min = Math.min(...data), max = Math.max(...data);
-  const mid = (min+max)/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  if(!arr.length) return;
+  const data = arr.length === 1 ? [arr[0], arr[0]] : arr;
+  const min = Math.min(...data), max = Math.max(...data), mid = (min+max)/2;
   const span = (max-min) || Math.max(1, Math.abs(mid)*0.12);
   ctx.beginPath();
   data.forEach((v,i)=>{
     const x = (i/(data.length-1))*(w-2)+1;
-    const y = (h/2) - ((v-mid)/span)*(h-9);
+    const y = (h/2) - ((v-mid)/span)*(h-10);
     i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
   });
-  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke();
   ctx.lineTo(w-1,h); ctx.lineTo(1,h); ctx.closePath();
-  ctx.fillStyle = color.replace('rgb','rgba').replace(')',',.14)'); ctx.fill();
+  ctx.globalAlpha = .16; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1;
 }
+function drawBig(){
+  const c = $('bigChart'); if(!c) return;
+  const key = S.chart, arr = S.hist[key] || [];
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 320, h = c.clientHeight || 150;
+  c.width = w*dpr; c.height = h*dpr;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const pad = {t:8, r:6, b:6, l:34};
+  const iw = w-pad.l-pad.r, ih = h-pad.t-pad.b;
+  if(arr.length < 2){
+    ctx.fillStyle = '#5d7d69'; ctx.font = '600 12px -apple-system,sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText(T('no_reading'), w/2, h/2);
+    $('chMin').textContent=''; $('chMax').textContent=''; $('chNow').textContent=''; return;
+  }
+  const min = Math.min(...arr), max = Math.max(...arr);
+  const lo = min - (max-min)*0.15 - 0.5, hi = max + (max-min)*0.15 + 0.5;
+  const yOf = v => pad.t + ih - ((v-lo)/(hi-lo))*ih;
+  const xOf = i => pad.l + (i/(arr.length-1))*iw;
+  // grid
+  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#5d7d69'; ctx.font = '600 9.5px -apple-system,sans-serif'; ctx.textAlign = 'right';
+  for(let g=0; g<=3; g++){
+    const v = lo + (hi-lo)*(g/3), y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke();
+    ctx.fillText(Math.round(v), pad.l-5, y+3);
+  }
+  // area
+  const grad = ctx.createLinearGradient(0, pad.t, 0, h-pad.b);
+  grad.addColorStop(0, COLORS[key]+'55'); grad.addColorStop(1, COLORS[key]+'00');
+  ctx.beginPath();
+  arr.forEach((v,i)=> i?ctx.lineTo(xOf(i),yOf(v)):ctx.moveTo(xOf(i),yOf(v)));
+  ctx.strokeStyle = COLORS[key]; ctx.lineWidth = 2.4; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke();
+  ctx.lineTo(xOf(arr.length-1), h-pad.b); ctx.lineTo(xOf(0), h-pad.b); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // last dot
+  const lx = xOf(arr.length-1), ly = yOf(arr[arr.length-1]);
+  ctx.beginPath(); ctx.arc(lx, ly, 3.6, 0, Math.PI*2); ctx.fillStyle = COLORS[key]; ctx.fill();
+  ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI*2); ctx.fillStyle = COLORS[key]+'33'; ctx.fill();
+  $('chMin').textContent = T('chart_min', {v:nf(min)});
+  $('chMax').textContent = T('chart_max', {v:nf(max)});
+  $('chNow').textContent = T('chart_now', {v:nf(arr[arr.length-1])});
+}
+function drawAll(){
+  ['soil','temp','hum','light'].forEach(k=> drawSpark('ch-'+k, S.hist[k], COLORS[k]));
+  drawBig();
+}
+function setChart(k){
+  S.chart = k;
+  document.querySelectorAll('#chartSeg button').forEach(b=> b.classList.toggle('on', b.dataset.k===k));
+  drawBig();
+}
+window.addEventListener('resize', ()=>{ drawAll(); });
 
-/* ---------------------------- التقييم ---------------------------- */
+/* ---------------- rating ---------------- */
 const ideal = () => PLANTS[S.plant];
 function rate(key, v){
   const I = ideal();
-  if(v === null || isNaN(v)) return ['','—'];
+  if(v === null || isNaN(v)) return ['', T('no_reading')];
   if(key==='soil'){
-    if(v < I.soil-15) return ['bad','ناشفة'];
-    if(v < I.soil-6)  return ['warn','قريبة تنشف'];
-    if(v > I.soil+18) return ['warn','زيادة مياه'];
-    return ['good','مثالية'];
+    if(v < I.soil-15) return ['bad', T('dry')];
+    if(v < I.soil-6)  return ['warn', T('drying')];
+    if(v > I.soil+18) return ['warn', T('wet')];
+    return ['good', T('ideal')];
   }
   if(key==='temp'){
-    if(v > I.temp+7) return ['bad','حر'];
-    if(v > I.temp+3) return ['warn','دافي'];
-    if(v < I.temp-5) return ['warn','بارد'];
-    return ['good','مثالية'];
+    if(v > I.temp+7) return ['bad', T('hot')];
+    if(v > I.temp+3) return ['warn', T('warm')];
+    if(v < I.temp-5) return ['warn', T('cold')];
+    return ['good', T('ideal')];
   }
   if(key==='hum'){
-    if(v < I.hum-20) return ['bad','جفاف'];
-    if(v < I.hum-10) return ['warn','قليلة'];
-    if(v > I.hum+15) return ['warn','عالية'];
-    return ['good','مثالية'];
+    if(v < I.hum-20) return ['bad', T('dryair')];
+    if(v < I.hum-10) return ['warn', T('lowhum')];
+    if(v > I.hum+15) return ['warn', T('highhum')];
+    return ['good', T('ideal')];
   }
   if(key==='light'){
-    if(v < I.light*0.5) return ['bad','ضعيفة'];
-    if(v < I.light*0.8) return ['warn','قليلة'];
-    if(v > I.light*1.6) return ['warn','قوية'];
-    return ['good','مناسبة'];
+    if(v < I.light*0.5) return ['bad', T('dark')];
+    if(v < I.light*0.8) return ['warn', T('dim')];
+    if(v > I.light*1.6) return ['warn', T('bright')];
+    return ['good', T('oklight')];
   }
-  return ['',''];
+  return ['', ''];
+}
+function quality(key, v){
+  const I = ideal();
+  if(v === null || isNaN(v)) return null;
+  let pen = 0;
+  if(key==='soil'){ pen = v < I.soil-6 ? (I.soil-6-v)/22 : v > I.soil+18 ? (v-I.soil-18)/26 : 0; }
+  if(key==='temp'){ pen = v > I.temp+3 ? (v-I.temp-3)/9 : v < I.temp-5 ? (I.temp-5-v)/12 : 0; }
+  if(key==='hum'){  pen = v < I.hum-10 ? (I.hum-10-v)/24 : v > I.hum+15 ? (v-I.hum-15)/24 : 0; }
+  if(key==='light'){ pen = v < I.light*0.8 ? (I.light*0.8-v)/(I.light*0.5) : v > I.light*1.6 ? (v-I.light*1.6)/(I.light*0.8) : 0; }
+  return clamp(1 - pen, 0, 1);
 }
 
-/* ---------------------------- العرض ---------------------------- */
-function paint(){
-  $('plantName').textContent = 'النبات: ' + ideal().name;
+/* ---------------- plants screen ---------------- */
+function renderPlants(){
+  const grid = $('plantGrid'); if(!grid) return;
+  grid.innerHTML = Object.entries(PLANTS).map(([k,p])=>{
+    const on = k === S.plant;
+    return `<div class="pcard ${on?'on':''}" onclick="setPlant('${k}')">
+      <div class="pt"><b>${p[L==='en'?'en':'ar']}</b><span>${on?T('selected'):T('choose')}</span></div>
+      <div class="prow"><span>${T('range_soil')}</span><b>${p.soil}%</b></div>
+      <div class="prow"><span>${T('range_temp')}</span><b>${p.temp}°C</b></div>
+      <div class="prow"><span>${T('range_hum')}</span><b>${p.hum}%</b></div>
+      <div class="prow"><span>${T('range_light')}</span><b dir="ltr">${p.light} lux</b></div>
+    </div>`;
+  }).join('');
+  const cmp = $('plantCompare'); if(!cmp) return;
+  const I = ideal();
+  const rows = [
+    ['range_soil', nf(S.sensors.soil), I.soil + '%'],
+    ['range_temp', nf(S.sensors.temp), I.temp + '°C'],
+    ['range_hum',  nf(S.sensors.hum),  I.hum + '%'],
+    ['range_light',nf(S.sensors.light),I.light + ' lux']
+  ];
+  cmp.innerHTML = rows.map(r=>`<div class="row" style="padding:11px 13px">
+      <div class="g"><b>${T(r[0])}</b></div>
+      <div style="text-align:center"><small style="color:var(--muted);font-size:10.5px;font-weight:700">${T('cur')}</small><b style="font-size:14px">${r[1]}</b></div>
+      <div style="text-align:center"><small style="color:var(--muted);font-size:10.5px;font-weight:700">${T('ideal_val')}</small><b style="font-size:14px;color:var(--green)">${r[2]}</b></div>
+    </div>`).join('');
+}
 
+/* ---------------- paint ---------------- */
+function paint(){
+  const I = ideal();
+  $('plantName').textContent = T('crop', {v: I[L==='en'?'en':'ar']});
+
+  let sum = 0, cnt = 0;
   ['soil','temp','hum','light'].forEach(k=>{
     const v = S.sensors[k];
     $('v-'+k).textContent = nf(v);
-    const [cls,label] = rate(k, v);
+    const [cls, label] = rate(k, v);
     $('s-'+k).textContent = label;
     const card = $('c-'+k);
     card.classList.remove('good','warn','bad');
     if(cls) card.classList.add(cls);
+    // delta vs previous reading
+    const h = S.hist[k];
+    if(h.length > 1){
+      const d = h[h.length-1] - h[h.length-2];
+      const ad = Math.abs(d) < 0.05 ? 0 : d;
+      const de = $('dl-'+k);
+      de.textContent = ad === 0 ? '±0' : (ad > 0 ? '▲ ' : '▼ ') + Math.abs(ad).toFixed(1);
+      de.style.color = ad === 0 ? 'var(--dim)' : (ad > 0 ? 'var(--green)' : 'var(--cyan)');
+    } else { const de = $('dl-'+k); if(de) de.textContent = ''; }
+    const q = quality(k, v);
+    if(q !== null){ sum += q; cnt++; }
   });
-  const colors = {soil:'rgb(74,168,255)', temp:'rgb(242,86,77)', hum:'rgb(53,208,127)', light:'rgb(245,182,66)'};
-  ['soil','temp','hum','light'].forEach(k=> drawSpark('ch-'+k, S.hist[k], colors[k]));
 
+  // health ring
+  const score = cnt ? Math.round((sum/cnt)*100) : null;
+  const C = 2*Math.PI*40;
+  $('ringFg').setAttribute('stroke-dasharray', C.toFixed(1));
+  $('ringFg').setAttribute('stroke-dashoffset', (C * (1 - (score===null?0:score/100))).toFixed(1));
+  $('scoreVal').textContent = score === null ? '--' : score;
+  const tone = score===null ? '' : score>=80 ? 'good' : score>=55 ? 'warn' : 'bad';
+  $('scoreVal').style.color = score===null ? 'var(--muted)' : tone==='good' ? 'var(--green)' : tone==='warn' ? 'var(--amber)' : 'var(--red)';
+
+  // hero
+  const devOn = ['pump','fan','light'].filter(d=>S.devices[d]).length;
+  $('heroTitle').textContent = score===null
+    ? (L==='en'?'Waiting for the first reading':'مستنيين أول قراءة')
+    : score>=80 ? (L==='en'?'Everything is on track':'كل حاجة تمام')
+    : score>=55 ? (L==='en'?'A few things need attention':'في حاجات محتاجة متابعة')
+    : (L==='en'?'Needs action now':'محتاج تدخل دلوقتي');
+  $('heroSub').textContent = S.ts ? T('updated', {v: agoText()}) : (L==='en'?'No data yet':'مفيش بيانات لسه');
+  $('heroTags').innerHTML =
+    `<span class="tag ${S.mode==='AUTO'?'g':''}">${S.mode==='AUTO'?T('auto'):T('manual')}</span>` +
+    `<span class="tag">${devOn}/3 ${L==='en'?'running':T('on')}</span>` +
+    `<span class="tag ${S.transport==='demo'?'a':'g'}">${S.transport==='demo'?'DEMO':S.transport.toUpperCase()}</span>`;
+
+  // water
   const w = S.sensors.water;
   $('waterFill').style.width = (w===null?0:clamp(w,0,100)) + '%';
-  $('waterTxt').textContent = w===null ? 'المستوى: —' : (w<30 ? 'المستوى: منخفض' : w<70 ? 'المستوى: متوسط' : 'المستوى: مرتفع');
+  $('waterFill').classList.toggle('low', w!==null && w<30);
+  const wl = w===null ? '—' : (w<30 ? T('tank_low') : w<70 ? T('tank_mid') : T('tank_high'));
+  $('waterTxt').textContent = T('level', {v: wl});
+  $('waterSt').textContent = w===null ? '—' : Math.round(w) + '%';
+  $('waterSt').style.color = w===null ? 'var(--muted)' : w<30 ? 'var(--red)' : w<70 ? 'var(--amber)' : 'var(--green)';
 
+  // devices (control screen)
   ['pump','fan','light'].forEach(d=>{
     const on = !!S.devices[d];
     const row = $('d-'+d);
-    if(row){ row.classList.toggle('on', on); row.querySelector('.sw').classList.toggle('on', on); }
-    const ds = $('ds-'+d); if(ds) ds.textContent = on ? 'شغالة' : 'مقفولة';
+    if(row){
+      row.classList.toggle('on', on);
+      const sw = row.querySelector('.sw');
+      if(sw){ sw.classList.toggle('on', on); sw.classList.toggle('locked', S.mode==='AUTO'); }
+    }
+    const ds = $('ds-'+d); if(ds) ds.textContent = on ? T('on') : T('off');
   });
 
-  $('mAuto').classList.toggle('on', S.mode==='AUTO');
-  $('mManual').classList.toggle('on', S.mode==='MANUAL');
-  $('modeTxt').textContent = S.mode==='AUTO' ? 'تلقائي' : 'يدوي';
-  $('ctrlHint').textContent = S.mode==='AUTO' ? 'اقفل التلقائي الأول' : '';
-  $('modeNote').textContent = S.mode==='AUTO'
-    ? 'الوضع التلقائي: الجهاز بيقرر لوحده حسب الحساسات. التحكم اليدوي مقفول.'
-    : 'الوضع اليدوي: الأوامر بتنفذ فورًا، والجهاز مش هيشغّل حاجة من نفسه.';
-
-  // قائمة الأجهزة في الرئيسية (تتبني مرة واحدة)
+  // devices (home)
   const dl = $('devList');
   if(dl.dataset.built !== '1'){
     dl.dataset.built = '1';
     dl.innerHTML = ['pump','fan','light'].map(d=>`
-      <div class="dev" id="h-${d}">
-        <div class="ico" data-ico="${d==='pump'?'drop':d==='fan'?'fan':'bulb'}"></div>
-        <div class="txt"><b>${d==='pump'?'المضخة':d==='fan'?'المروحة':'الإضاءة'}</b><small id="hs-${d}">—</small></div>
+      <div class="dev" id="h-${d}" style="padding:11px">
+        <div class="ico" data-ico="${d==='pump'?'drop':d==='fan'?'fan':'bulb'}" style="width:36px;height:36px"></div>
+        <div class="txt"><b>${T(d==='pump'?'pump':d==='fan'?'fan':'growlight')}</b><small id="hs-${d}">—</small></div>
       </div>`).join('');
     paintIcons();
   }
   ['pump','fan','light'].forEach(d=>{
     const el = $('h-'+d); if(!el) return;
     el.classList.toggle('on', !!S.devices[d]);
-    const hs = $('hs-'+d); if(hs) hs.textContent = S.devices[d] ? 'شغالة' : 'مقفولة';
+    const hs = $('hs-'+d); if(hs) hs.textContent = S.devices[d] ? T('on') : T('off');
   });
 
-  // وقت آخر تحديث
-  if(S.ts){
-    const sec = Math.round((Date.now()-S.ts)/1000);
-    $('lastUpd').textContent = sec < 5 ? 'الآن' : sec < 60 ? `قبل ${sec} ثانية` : `قبل ${Math.round(sec/60)} دقيقة`;
-  } else $('lastUpd').textContent = '—';
+  // mode
+  $('mAuto').classList.toggle('on', S.mode==='AUTO');
+  $('mManual').classList.toggle('on', S.mode==='MANUAL');
+  $('modeTxt').textContent = S.mode==='AUTO' ? T('auto') : T('manual');
+  $('ctrlHint').textContent = S.mode==='AUTO' ? T('unlock_first') : '';
+  $('modeNote').textContent = S.mode==='AUTO' ? T('auto_note') : T('manual_note');
 
+  // last update
+  $('lastUpd').textContent = S.ts ? T('updated', {v: agoText()}) : '—';
+
+  drawAll();
+  renderPlants();
   checkAlerts();
 }
+function agoText(){
+  const sec = Math.round((Date.now()-S.ts)/1000);
+  if(sec < 5) return T('now');
+  if(sec < 60) return T('sec_ago', {n: sec});
+  return T('min_ago', {n: Math.round(sec/60)});
+}
 
-/* ---------------------------- التنبيهات ---------------------------- */
+/* ---------------- alerts ---------------- */
 function checkAlerts(){
   const I = ideal(), s = S.sensors, msgs = [];
-  if(s.soil !== null && s.soil < I.soil-15) msgs.push(`التربة ناشفة (${nf(s.soil)}%) — شغّل المضخة`);
-  if(s.temp !== null && s.temp > I.temp+7)  msgs.push(`الحرارة عالية (${nf(s.temp)}°) — شغّل المروحة`);
-  if(s.water !== null && s.water < 25)       msgs.push('مستوى المياه في الخزان منخفض');
-  if(S.ts && Date.now()-S.ts > 120000)      msgs.push('الجهاز مش بيبعت بيانات من أكتر من دقيقتين');
-  if(S.transport !== 'demo' && S.online === false) msgs.push('الجهاز مش متصل بالبروكر');
+  if(s.soil !== null && s.soil < I.soil-15) msgs.push(T('alert_dry', {v:nf(s.soil)}));
+  if(s.temp !== null && s.temp > I.temp+7)  msgs.push(T('alert_hot', {v:nf(s.temp)}));
+  if(s.water !== null && s.water < 25)       msgs.push(T('alert_tank'));
+  if(S.ts && Date.now()-S.ts > 120000)       msgs.push(T('alert_stale'));
+  if(S.transport !== 'demo' && S.connected === false) msgs.push(T('alert_off'));
 
   const b = $('banner');
   if(msgs.length){
@@ -619,64 +1044,61 @@ function checkAlerts(){
     if(key !== S.lastAlertKey){
       S.lastAlertKey = key;
       const away = P.dist !== null && P.dist > ((farmCfg()||{}).r || 150);
-      notify('HakimGrow — تنبيه', (away ? 'إنت بعيد عن المزرعة · ' : '') + msgs[0]);
-      if(navigator.vibrate) navigator.vibrate([180,90,180]);
+      notify(T('alert_title'), (away ? T('away_prefix') : '') + msgs[0]);
+      if(navigator.vibrate) navigator.vibrate([160,80,160]);
     }
   } else { b.classList.remove('show'); S.lastAlertKey = ''; }
 }
 
 async function toggleNotif(){
-  if(S.notif){ S.notif=false; LS.set('hg_notif',false); paintNotif(); toast('الإشعارات اتقفلت'); return; }
+  if(S.notif){ S.notif=false; LS.set('hg_notif',false); paintNotif(); toast(T('notif_off_toast')); return; }
   try{
     const p = await Notification.requestPermission();
-    if(p === 'granted'){
-      S.notif = true; LS.set('hg_notif',true); paintNotif();
-      notify('HakimGrow','الإشعارات شغالة');
-    } else toast('المتصفح رفض الإشعارات', true);
-  }catch(e){ toast('الإشعارات مش مدعومة هنا', true); }
+    if(p === 'granted'){ S.notif = true; LS.set('hg_notif',true); paintNotif(); notify('HakimGrow', T('notif_on_toast')); }
+    else toast(T('notif_denied'), true);
+  }catch(e){ toast(T('notif_unsupported'), true); }
 }
-function paintNotif(){ $('swNotif').classList.toggle('on', !!S.notif); }
+function paintNotif(){ const el = $('swNotif'); if(el) el.classList.toggle('on', !!S.notif); }
 function notify(title, body){
   if(!S.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
   try{
     if(navigator.serviceWorker && navigator.serviceWorker.ready){
       navigator.serviceWorker.ready.then(r=> r.showNotification(title,
-        {body, icon:'icon-192.png', badge:'icon-192.png', dir:'rtl', lang:'ar', tag:'hg-alert'}));
-    } else new Notification(title, {body, icon:'icon-192.png', dir:'rtl'});
+        {body, icon:'icon.svg', badge:'icon.svg', dir: L==='en'?'ltr':'rtl', lang:L, tag:'hg-alert'}));
+    } else new Notification(title, {body, icon:'icon.svg'});
   }catch(e){}
 }
 
-/* ---------------------------- الأوامر ---------------------------- */
+/* ---------------- commands ---------------- */
+function renderCmdLog(){
+  const el = $('cmdLog'); if(!el) return;
+  if(!S.cmds.length){ el.innerHTML = `<li><span class="mono" style="color:var(--dim)">${T('no_cmds')}</span></li>`; return; }
+  el.innerHTML = S.cmds.map(c=>
+    `<li><span class="badge ${c.action==='ON'?'':'off'}">${c.action}</span>
+     <b style="font-size:12px">${c.dev.toUpperCase()}</b><span class="t">${c.t}</span></li>`).join('');
+}
 function logCmd(dev, action){
   S.cmds.unshift({t: nowT(), dev, action});
   S.cmds = S.cmds.slice(0,6);
-  $('cmdLog').innerHTML = S.cmds.map(c=>`<li><b>${c.dev.toUpperCase()} ${c.action}</b><span>${c.t}</span></li>`).join('');
+  renderCmdLog();
 }
-
 function toggleDev(d){
-  if(S.mode === 'AUTO'){ toast('اقفل التلقائي الأول', true); return; }
+  if(S.mode === 'AUTO'){ toast(T('unlock_first'), true); return; }
   sendCmd(d, !S.devices[d]);
 }
-
 function sendCmd(device, on){
   const action = on ? 'ON' : 'OFF';
   const msg = {device, action, src:'app', id: Date.now()};
   S.devices[device] = on;
   logCmd(device, action);
   paint();
-
-  if(S.transport === 'demo'){ toast(on?'تم التشغيل (ديمو)':'تم الإيقاف (ديمو)'); return; }
-
+  if(S.transport === 'demo'){ toast(on ? T('demo_cmd_on') : T('demo_cmd_off')); return; }
   if(!S.connected){
-    const q = LS.get('hg_queue', []);
-    q.push(msg); LS.set('hg_queue', q);
-    toast('مفيش اتصال — الأمر اتخزن وهيتنفذ لما يرجع', true);
-    return;
+    const q = LS.get('hg_queue', []); q.push(msg); LS.set('hg_queue', q);
+    toast(T('no_conn_q'), true); return;
   }
-  publishCmd(msg);
-  toast('تم إرسال الأمر');
+  publishCmd(msg); toast(T('cmd_sent'));
 }
-
 function publishCmd(msg){
   if(S.transport === 'mqtt' && S.mq) S.mq.publish(topic('cmd'), JSON.stringify(msg), {qos:1});
   if(S.transport === 'firebase' && S.db){
@@ -685,51 +1107,56 @@ function publishCmd(msg){
     S.db.ref('devices/'+msg.device).set(msg.action==='ON');
   }
 }
-
 function flushQueue(){
   if(!S.connected) return;
-  const q = LS.get('hg_queue', []);
-  if(!q.length) return;
-  q.forEach(publishCmd);
-  LS.set('hg_queue', []);
-  toast('اتنفذت ' + q.length + ' أوامر كانت متخزنة');
+  const q = LS.get('hg_queue', []); if(!q.length) return;
+  q.forEach(publishCmd); LS.set('hg_queue', []);
+  toast(T('queued_done', {n: q.length}));
 }
-
 function setMode(m){
   S.mode = m; paint();
   if(S.transport === 'mqtt' && S.mq) S.mq.publish(topic('cmd'), JSON.stringify({set:'mode', value:m, src:'app'}));
   if(S.transport === 'firebase' && S.db) S.db.ref('system/mode').set(m);
-  toast(m==='AUTO' ? 'الوضع التلقائي' : 'الوضع اليدوي');
+  toast(m==='AUTO' ? T('mode_auto_toast') : T('mode_manual_toast'));
 }
-
 function captureNow(){
-  if(S.transport === 'demo'){ toast('صورة تجريبية (ديمو)'); return; }
+  if(S.transport === 'demo'){ toast(T('demo_shot')); return; }
   if(S.transport === 'mqtt' && S.mq) S.mq.publish(topic('cmd'), JSON.stringify({set:'capture', src:'app'}));
   else if(S.transport === 'firebase' && S.db) S.db.ref('commands/camera').set({action:'capture', timestamp: Date.now()});
-  else { toast('محتاج اتصال', true); return; }
-  toast('تم إرسال أمر التصوير');
+  else { toast(T('pill_off'), true); return; }
+  toast(T('cmd_sent'));
 }
+function setPlant(k){ S.plant = k; LS.set('hg_plant', k); paint(); toast(T('crop', {v: PLANTS[k][L==='en'?'en':'ar']})); }
 
-function setPlant(k){ S.plant = k; LS.set('hg_plant', k); paint(); toast('النبات: ' + PLANTS[k].name); }
-
-/* ---------------------------- الديمو ---------------------------- */
+/* ---------------- demo ---------------- */
+function demoReading(t){
+  return {
+    soil:  clamp(52 + Math.sin(t/25)*14 + (Math.random()*4-2), 3, 99),
+    temp:  clamp(26 + Math.sin(t/40)*3.5 + (Math.random()*.8-.4), 10, 45),
+    hum:   clamp(63 + Math.sin(t/33)*7, 20, 95),
+    light: clamp(520 + Math.sin(t/20)*180, 20, 1000),
+    water: clamp(74 - Math.sin(t/90)*10, 5, 98)
+  };
+}
 function startDemo(){
   stopDemo();
-  setPill('demo','ديمو');
-  S.online = true;
+  setPill('demo', T('pill_demo'));
+  S.online = true; S.connected = true;
+  // املأ تاريخ البداية عشان الرسوم تبان مليانة من أول لحظة
+  if(!S.hist.soil.length){
+    for(let i=39; i>=0; i--){
+      const v = demoReading(Date.now()/1000 - i*2.5);
+      ['soil','temp','hum','light'].forEach(k=> S.hist[k].push(v[k]));
+    }
+    S.sensors = demoReading(Date.now()/1000);
+    S.ts = Date.now();
+    S.devices = {pump:false, fan:false, light:false};
+  }
   S.demoTimer = setInterval(()=>{
     const t = Date.now()/1000;
-    S.sensors = {
-      soil:  clamp(52 + Math.sin(t/25)*14 + (Math.random()*4-2), 3, 99),
-      temp:  clamp(26 + Math.sin(t/40)*3.5 + (Math.random()*.8-.4), 10, 45),
-      hum:   clamp(63 + Math.sin(t/33)*7, 20, 95),
-      light: clamp(520 + Math.sin(t/20)*180, 20, 1000),
-      water: clamp(74 - Math.sin(t/90)*10, 5, 98)
-    };
+    S.sensors = demoReading(t);
     S.ts = Date.now();
-    Object.keys(S.hist).forEach(k=>{
-      S.hist[k].push(S.sensors[k]); if(S.hist[k].length>40) S.hist[k].shift();
-    });
+    pushHist(S.sensors);
     if(S.mode === 'AUTO'){
       S.devices.pump  = S.sensors.soil < ideal().soil-15 && S.sensors.water > 20;
       S.devices.fan   = S.sensors.temp > ideal().temp+5;
@@ -737,247 +1164,263 @@ function startDemo(){
     }
     paint();
   }, 1500);
+  paint();
 }
-function stopDemo(){ if(S.demoTimer){ clearInterval(S.demoTimer); S.demoTimer=null; } }
+function stopDemo(){ if(S.demoTimer){ clearInterval(S.demoTimer); S.demoTimer = null; } }
 
-/* ---------------------------- MQTT ---------------------------- */
+/* ---------------- MQTT ---------------- */
 const topic = (leaf) => `hakimgrow/${S.dev}/${leaf}`;
-
 function loadScript(src){
   return new Promise((res,rej)=>{
     const s = document.createElement('script');
-    s.src = src; s.onload = res; s.onerror = ()=> rej(new Error('فشل تحميل '+src));
+    s.src = src; s.onload = res; s.onerror = ()=> rej(new Error('load fail '+src));
     document.head.appendChild(s);
   });
 }
-
 async function connectMqtt(){
   stopDemo();
-  setPill('off','بيتصل...');
+  setPill('off', T('pill_connecting'));
   try{
     if(!window.mqtt) await loadScript('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js');
   }catch(e){
-    setPill('off','فشل تحميل MQTT');
-    $('transportNote').textContent = 'مش قادر أحمّل مكتبة MQTT (محتاج إنترنت أول مرة). التطبيق رجع للديمو.';
+    setPill('off', T('pill_off'));
+    $('transportNote').textContent = T('t_load_fail');
     return startDemo();
   }
   const clientId = 'hgapp-' + Math.random().toString(16).slice(2,10);
   const c = window.mqtt.connect(S.broker, {clientId, clean:true, reconnectPeriod:5000, connectTimeout:9000, keepalive:30});
   S.mq = c;
-
   c.on('connect', ()=>{
     S.connected = true;
-    setPill('ok','MQTT متصل');
-    $('transportNote').textContent = 'متصل بالبروكر: ' + S.broker + ' — الجهاز: ' + S.dev;
+    setPill('ok', T('pill_mqtt'));
+    $('transportNote').textContent = T('t_mqtt_ok', {b:S.broker, d:S.dev});
     c.subscribe([topic('sensors'), topic('state'), topic('status'), topic('ack'), topic('image')], {qos:1});
     c.publish(topic('get'), JSON.stringify({req:'all', src:'app'}));
     flushQueue();
   });
-  c.on('reconnect', ()=> setPill('off','بيعيد الاتصال'));
-  c.on('close', ()=>{ S.connected=false; setPill('off','انقطع الاتصال'); });
-  c.on('error', ()=>{ setPill('off','خطأ MQTT'); });
-
+  c.on('reconnect', ()=> setPill('off', T('pill_connecting')));
+  c.on('close', ()=>{ S.connected = false; setPill('off', T('pill_off')); });
+  c.on('error', ()=> setPill('off', T('pill_off')));
   c.on('message', (t, buf)=>{
-    let txt = buf.toString();
+    const txt = buf.toString();
     const leaf = t.split('/').pop();
     if(leaf === 'status'){
       S.online = /online|ready|up/i.test(txt);
-      if(!S.online) setPill('off','الجهاز فصل');
-      else setPill('ok','MQTT متصل');
+      setPill(S.online?'ok':'off', S.online ? T('pill_mqtt') : T('pill_devoff'));
       paint(); return;
     }
     let data; try{ data = JSON.parse(txt); }catch(e){ data = txt; }
-    if(leaf === 'sensors'){ applySensors(data); }
-    else if(leaf === 'state'){ applyState(data); }
-    else if(leaf === 'ack'){
-      if(data && data.device){
-        S.devices[data.device] = data.action === 'ON';
-        $('ackTxt').textContent = 'تأكيد الجهاز: ' + nowT();
-        paint();
-      }
+    if(leaf === 'sensors') applySensors(data);
+    else if(leaf === 'state') applyState(data);
+    else if(leaf === 'ack' && data && data.device){
+      S.devices[data.device] = data.action === 'ON';
+      $('ackTxt').textContent = T('ack', {t: nowT()});
+      paint();
     }
     else if(leaf === 'image'){
       const url = typeof data === 'string' ? data : (data && data.url);
-      if(url){
-        $('camShot').src = url;
-        $('camTime').textContent = nowT();
-        const g = LS.get('hg_gallery', []);
+      if(url){ setShot(url); const g = LS.get('hg_gallery', []);
         if(g[0] !== url){ g.unshift(url); LS.set('hg_gallery', g.slice(0,12)); }
-        renderGallery();
-      }
+        renderGallery(); }
     }
   });
 }
+function setPill(cls, txt){ const p = $('connPill'); if(!p) return; p.className = 'pill ' + cls; $('connTxt').textContent = txt; }
 
-function renderGallery(){
-  const g = LS.get('hg_gallery', []);
-  $('galCount').textContent = g.length ? g.length + ' صورة' : '';
-  $('gal').innerHTML = g.map(u=>`<img src="${u}" alt="صورة" loading="lazy">`).join('');
-}
-
-/* ---------------------------- Firebase ---------------------------- */
+/* ---------------- Firebase ---------------- */
 async function ensureFbSdk(){
   if(window.firebase && window.firebase.database) return;
   await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
   await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js');
 }
-
 async function connectFirebase(){
   stopDemo();
-  if(!S.dbUrl){
-    setPill('off','محتاج رابط');
-    $('transportNote').textContent = 'اكتب رابط قاعدة البيانات تحت الأول.';
-    return startDemo();
-  }
-  setPill('off','بيتصل...');
+  if(!S.dbUrl){ setPill('off', T('pill_off')); $('transportNote').textContent = T('t_need_db'); return startDemo(); }
+  setPill('off', T('pill_connecting'));
   try{
     await ensureFbSdk();
     if(!window.firebase.apps.length) window.firebase.initializeApp({databaseURL: S.dbUrl});
     S.db = window.firebase.database();
-    const fail = e => {
-      setPill('off','صلاحيات');
-      $('cfgNote').textContent = 'مش قادر أقرأ: ' + (e && e.message ? e.message : 'permission denied') + ' — راجع قواعد القراءة.';
-    };
+    const fail = e => { setPill('off', T('pill_off'));
+      $('cfgNote').textContent = (e && e.message ? e.message : 'permission denied'); };
     S.db.ref('sensors/latest').on('value', snap=>{
       applySensors(snap.val());
-      S.connected = true; setPill('ok','Firebase متصل');
-      $('cfgNote').textContent = 'متصل: ' + S.dbUrl;
+      S.connected = true; setPill('ok', T('pill_fb'));
+      $('cfgNote').textContent = S.dbUrl;
       flushQueue();
     }, fail);
     S.db.ref('devices').on('value', snap=> applyState(snap.val()||{}), ()=>{});
     S.db.ref('system/mode').on('value', snap=>{
-      const m = snap.val(); if(m==='AUTO'||m==='MANUAL'){ S.mode=m; paint(); }
+      const m = snap.val(); if(m==='AUTO'||m==='MANUAL'){ S.mode = m; paint(); }
     }, ()=>{});
     S.db.ref('camera').on('value', snap=>{
       const c = snap.val()||{};
       const url = c.latestImageUrl || (c.gallery && Object.values(c.gallery).slice(-1)[0]?.url);
-      if(url){ $('camShot').src = url; $('camTime').textContent = nowT(); }
+      if(url) setShot(url);
     }, ()=>{});
-    setPill('ok','Firebase متصل');
   }catch(e){
-    setPill('off','فشل الاتصال');
-    $('cfgNote').textContent = 'فشل: ' + (e.message||e);
+    setPill('off', T('pill_off'));
+    $('cfgNote').textContent = String(e.message||e);
     startDemo();
   }
 }
 
-/* ---------------------------- إعدادات ---------------------------- */
-/* =====================================================================
-   الموبايل كعقدة في النظام
-   - بيبعت بياناته (بطارية، شبكة، موقع، إضاءة) على نفس البروكر
-   - بيحسب المسافة من المزرعة (geofence) وبيأثر على نص التنبيه
-   - بيعمل صور من كاميرته ويدخلها نفس معرض النظام
-   ===================================================================== */
-const P = {batt:null, charging:false, net:'', lux:null, lat:null, lng:null, dist:null};
+/* ---------------- Firestore (REST) ---------------- */
+const FS = {project:'hakimgrow-724ee', key:'AIzaSyD81PCSGJ9sLBmTS7BdWjlW0iUlzquJ02A', timer:null, empty:true};
+function fsNum(f, k){
+  const v = f && f[k];
+  if(!v) return null;
+  const raw = v.doubleValue ?? v.integerValue ?? v.stringValue ?? null;
+  if(raw === null) return null;
+  const n = Number(raw);
+  return isNaN(n) ? null : n;
+}
+async function fsPoll(){
+  const url = `https://firestore.googleapis.com/v1/projects/${FS.project}/databases/(default)/documents/sensors/latest?key=${FS.key}`;
+  try{
+    const r = await fetch(url, {cache:'no-store'});
+    if(r.status === 404){ return false; }
+    const j = await r.json();
+    const f = j.fields || {};
+    const v = {soil_moisture:fsNum(f,'soil_moisture'), temperature:fsNum(f,'temperature'),
+               humidity:fsNum(f,'humidity'), light:fsNum(f,'light'), water_level:fsNum(f,'water_level')};
+    if(v.soil_moisture === null && v.temperature === null && v.humidity === null) return false;
+    FS.empty = false;
+    applySensors(v);
+    S.connected = true;
+    setPill('ok', T('pill_fs'));
+    return true;
+  }catch(e){ return false; }
+}
+async function connectFirestore(){
+  stopDemo(); disconnectAll();
+  setPill('off', T('pill_connecting'));
+  $('transportNote').textContent = T('t_fs_note');
+  if(FS.timer){ clearInterval(FS.timer); FS.timer = null; }
+  const ok = await fsPoll();
+  if(!ok){
+    FS.empty = true;
+    $('transportNote').textContent = T('fs_empty');
+    setPill('off', T('pill_off'));
+    startDemo();
+    showSimBanner(true);
+  } else showSimBanner(false);
+  FS.timer = setInterval(fsPoll, 5000);
+}
+function showSimBanner(on){
+  const b = $('banner');
+  if(!b) return;
+  if(on){
+    b.classList.add('show');
+    $('bannerTxt').textContent = T('no_real_data');
+  }
+}
 
+/* ---------------- phone as a node ---------------- */
 function farmCfg(){ return LS.get('hg_farm', null); }
-
-function haversine(a, b, c, d){
+function haversine(a,b,c,d){
   const R = 6371000, toRad = x => x*Math.PI/180;
   const dLat = toRad(c-a), dLon = toRad(d-b);
   const s = Math.sin(dLat/2)**2 + Math.cos(toRad(a))*Math.cos(toRad(c))*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.sqrt(s));
 }
-
 function paintFarm(){
-  const f = farmCfg();
-  const r = (f && f.r) || 150;
+  const f = farmCfg(), r = (f && f.r) || 150;
   if(!f){
     $('p-dist').textContent = '—';
-    const fn = $('farmNote'); if(fn) fn.textContent = 'مفيش مكان محدد — التنبيهات مش هتعرف إنت بعيد ولا قريب.';
+    $('farmNote').textContent = T('farm_none');
+    $('phoneHint').textContent = '—';
     return;
   }
-  const fn = $('farmNote');
-  if(fn) fn.textContent = 'المزرعة محددة على ' + f.lat.toFixed(5) + ', ' + f.lng.toFixed(5) + ' — النطاق ' + r + ' متر.';
-  if(P.lat === null){ $('p-dist').textContent = 'محتاج إذن الموقع'; return; }
+  $('farmNote').textContent = T('farm_set', {r}) + ' (' + f.lat.toFixed(4) + ', ' + f.lng.toFixed(4) + ')';
+  if(P.lat === null){ $('p-dist').textContent = '—'; return; }
   P.dist = haversine(P.lat, P.lng, f.lat, f.lng);
-  $('p-dist').textContent = P.dist < 1000 ? Math.round(P.dist) + ' م' : (P.dist/1000).toFixed(1) + ' كم';
+  $('p-dist').textContent = P.dist < 1000 ? Math.round(P.dist) + ' m' : (P.dist/1000).toFixed(1) + ' km';
   const away = P.dist > r;
   $('p-dist').style.color = away ? 'var(--amber)' : 'var(--green)';
-  $('phoneHint').textContent = away ? 'إنت بعيد عن المزرعة' : 'إنت في المزرعة';
+  $('phoneHint').textContent = away ? T('away') : T('in_farm');
 }
-
 function setFarmHere(){
-  if(!navigator.geolocation){ toast('الموبايل مش بيدعم تحديد الموقع', true); return; }
-  toast('بجيب موقعك...');
+  if(!navigator.geolocation){ toast(T('geo_unsupported'), true); return; }
+  toast('...');
   navigator.geolocation.getCurrentPosition(pos=>{
-    const rEl = $('radius');
-    const r = parseInt((rEl && rEl.value) || '150', 10) || 150;
+    const r = parseInt(($('radius') && $('radius').value) || '150', 10) || 150;
     LS.set('hg_farm', {lat: pos.coords.latitude, lng: pos.coords.longitude, r});
     P.lat = pos.coords.latitude; P.lng = pos.coords.longitude;
-    paintFarm(); publishPhone(); toast('تم تحديد مكان المزرعة');
-  }, err=> toast('مش قادر أجيب الموقع: ' + err.message, true), {enableHighAccuracy:true, timeout:12000});
+    paintFarm(); publishPhone(); toast(T('saved'));
+  }, err=> toast(T('geo_fail', {e: err.message}), true), {enableHighAccuracy:true, timeout:12000});
 }
-
-function clearFarm(){ LS.set('hg_farm', null); P.dist = null; $('p-dist').textContent = '—'; paintFarm(); }
-
-function saveImgbb(){ const el = $('imgbbKey'); LS.set('hg_imgbb', ((el && el.value) || '').trim()); toast('اتحفظ'); }
-
+function clearFarm(){ LS.set('hg_farm', null); P.dist = null; paintFarm(); }
 async function initPhone(){
-  // البطارية
   try{
     if(navigator.getBattery){
       const b = await navigator.getBattery();
       const paintB = ()=>{ P.batt = Math.round(b.level*100); P.charging = b.charging;
-        $('p-batt').textContent = P.batt + '%' + (b.charging ? ' (بيتشحن)' : ''); };
+        $('p-batt').textContent = P.batt + '%' + (b.charging ? ' ⚡' : ''); };
       paintB(); b.addEventListener('levelchange', paintB); b.addEventListener('chargingchange', paintB);
-    } else $('p-batt').textContent = 'غير متاح';
-  }catch(e){ $('p-batt').textContent = 'غير متاح'; }
-
-  // الشبكة
+    } else $('p-batt').textContent = '—';
+  }catch(e){ $('p-batt').textContent = '—'; }
   const paintNet = ()=>{
     const c = navigator.connection || {};
     P.net = c.effectiveType ? (String(c.effectiveType).toUpperCase() + (c.downlink ? ' · ' + c.downlink + 'Mbps' : ''))
-                            : (navigator.onLine ? 'متصل' : 'أوفلاين');
+                            : (navigator.onLine ? 'Online' : 'Offline');
     $('p-net').textContent = P.net;
   };
   paintNet();
   try{ (navigator.connection || {}).addEventListener?.('change', paintNet); }catch(e){}
-  window.addEventListener('online', paintNet);
-  window.addEventListener('offline', paintNet);
-
-  // إضاءة الموبايل (لو المتصفح بيدعمها)
+  window.addEventListener('online', paintNet); window.addEventListener('offline', paintNet);
   try{
     if('AmbientLightSensor' in window){
       const s = new AmbientLightSensor();
       s.addEventListener('reading', ()=>{ P.lux = Math.round(s.illuminance); $('p-lux').textContent = P.lux + ' lux'; });
       s.start();
-    } else $('p-lux').textContent = 'غير متاح';
-  }catch(e){ $('p-lux').textContent = 'غير متاح'; }
-
-  // الموقع (geofence)
+    } else $('p-lux').textContent = '—';
+  }catch(e){ $('p-lux').textContent = '—'; }
   if(navigator.geolocation && farmCfg()){
     navigator.geolocation.watchPosition(pos=>{
       P.lat = pos.coords.latitude; P.lng = pos.coords.longitude; paintFarm(); publishPhone();
     }, ()=>{}, {enableHighAccuracy:false, maximumAge:60000, timeout:15000});
   }
   paintFarm();
-
   setInterval(publishPhone, 30000);
   publishPhone();
 }
-
 function publishPhone(){
   const f = farmCfg();
-  const payload = {
-    batt: P.batt, charging: P.charging, net: P.net, lux: P.lux,
-    lat: P.lat, lng: P.lng,
-    dist: P.dist === null ? null : Math.round(P.dist),
-    away: P.dist === null ? null : (P.dist > ((f && f.r) || 150)),
-    ts: Date.now()
-  };
+  const payload = {batt:P.batt, charging:P.charging, net:P.net, lux:P.lux, lat:P.lat, lng:P.lng,
+    dist: P.dist===null?null:Math.round(P.dist), away: P.dist===null?null:(P.dist > ((f&&f.r)||150)), ts:Date.now()};
   if(S.transport === 'mqtt' && S.mq) S.mq.publish(topic('phone'), JSON.stringify(payload), {qos:1, retain:true});
   if(S.transport === 'firebase' && S.db) S.db.ref('phone').set(payload);
 }
 
-/* ---------------------------- كاميرا الموبايل ---------------------------- */
+/* ---------------- camera ---------------- */
 let camStream = null;
+function placeholder(){
+  const t = T('no_photo');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'>
+    <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+    <stop offset='0%' stop-color='%230d2418'/><stop offset='100%' stop-color='%23081710'/></linearGradient></defs>
+    <rect width='800' height='600' fill='url(%23g)'/>
+    <g fill='none' stroke='%232a4a36' stroke-width='9' stroke-linecap='round'>
+      <rect x='280' y='215' width='240' height='170' rx='22'/><circle cx='400' cy='300' r='42'/><path d='M330 215l18-24h104l18 24'/></g>
+    <text x='400' y='440' fill='%235d7d69' font-size='26' text-anchor='middle'
+      font-family='-apple-system,Tahoma,sans-serif'>${t}</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + svg;
+}
+function setShot(url){ const el = $('camShot'); if(el){ el.src = url; el.style.objectFit = 'cover'; }
+  $('camTime').textContent = nowT(); }
+function renderGallery(){
+  const g = LS.get('hg_gallery', []);
+  $('galCount').textContent = g.length ? g.length : '';
+  $('gal').innerHTML = g.length ? g.map(u=>`<img src="${u}" alt="" loading="lazy">`).join('')
+    : `<div class="empty" style="grid-column:1/-1">${T('gal_empty')}</div>`;
+}
 async function openPhoneCam(){
   try{
     camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
     $('camVideo').srcObject = camStream;
     $('camModal').classList.add('show');
-  }catch(e){ toast('مش قادر أفتح الكاميرا: ' + (e.message||e), true); }
+  }catch(e){ toast(T('cam_fail', {e: e.message||e}), true); }
 }
 function closePhoneCam(){
   if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream = null; }
@@ -985,21 +1428,15 @@ function closePhoneCam(){
 }
 async function shootPhone(){
   const v = $('camVideo');
-  const w = 800, ht = Math.round(w * ((v.videoHeight/v.videoWidth) || 0.75));
+  const w = 900, ht = Math.round(w * ((v.videoHeight/v.videoWidth) || 0.75));
   const cv = document.createElement('canvas'); cv.width = w; cv.height = ht;
   cv.getContext('2d').drawImage(v, 0, 0, w, ht);
-  const dataUrl = cv.toDataURL('image/jpeg', 0.72);
+  const dataUrl = cv.toDataURL('image/jpeg', 0.74);
   closePhoneCam();
-
-  const g = LS.get('hg_gallery', []);
-  g.unshift(dataUrl); LS.set('hg_gallery', g.slice(0,12));
-  $('camShot').src = dataUrl;
-  $('camTime').textContent = nowT() + ' (موبايل)';
-  renderGallery();
-  toast('الصورة اتاخدت');
-
+  const g = LS.get('hg_gallery', []); g.unshift(dataUrl); LS.set('hg_gallery', g.slice(0,12));
+  setShot(dataUrl); renderGallery(); toast(T('shot_taken'));
   const key = LS.get('hg_imgbb', '');
-  if(!key){ toast('الصورة محفوظة على الموبايل — حط مفتاح imgbb عشان تترفع للنظام'); return; }
+  if(!key) return;
   try{
     const blob = await (await fetch(dataUrl)).blob();
     const fd = new FormData(); fd.append('image', blob, 'plant.jpg');
@@ -1009,150 +1446,118 @@ async function shootPhone(){
     if(url){
       if(S.transport === 'mqtt' && S.mq) S.mq.publish(topic('image'), JSON.stringify({url, src:'phone'}), {qos:1, retain:true});
       if(S.transport === 'firebase' && S.db) S.db.ref('camera/latestImageUrl').set(url);
-      toast('الصورة اترفعت ودخلت النظام');
-    } else toast('الرفع فشل', true);
-  }catch(e){ toast('الرفع فشل: ' + (e.message||e), true); }
+    }
+  }catch(e){ toast(T('upload_fail'), true); }
 }
 
-
-function setPill(cls, txt){ $('connPill').className = 'pill ' + cls; $('connTxt').textContent = txt; }
-
+/* ---------------- settings ---------------- */
 function disconnectAll(){
   if(S.mq){ try{ S.mq.end(true); }catch(e){} S.mq = null; }
   if(S.db){ try{ S.db.ref().off(); }catch(e){} S.db = null; }
   try{ if(window.firebase && window.firebase.apps.length) window.firebase.app().delete(); }catch(e){}
   S.connected = false;
 }
-
 function setTransport(t){
   S.transport = t; LS.set('hg_transport', t);
-  paintTransport();
-  disconnectAll(); stopDemo();
+  paintTransport(); disconnectAll(); stopDemo();
   if(t === 'mqtt') connectMqtt();
   else if(t === 'firebase') connectFirebase();
+  else if(t === 'firestore') connectFirestore();
   else startDemo();
 }
-
 function paintTransport(){
+  if(!$('tMqtt')) return;
   $('tMqtt').classList.toggle('on', S.transport==='mqtt');
   $('tFb').classList.toggle('on', S.transport==='firebase');
+  $('tFs').classList.toggle('on', S.transport==='firestore');
   $('tDemo').classList.toggle('on', S.transport==='demo');
-  $('transportNote').textContent = S.transport==='mqtt'
-    ? 'MQTT over WebSocket — أسرع طريقة للتحكم اللحظي، وبتشتغل على بروكر عام للتجربة.'
-    : S.transport==='firebase'
-      ? 'Firebase Realtime Database — نفس قاعدة بيانات لوحة الويب.'
-      : 'وضع الديمو: بيانات محاكاة من غير إنترنت ولا هاردوير (للعرض في اللاب).';
+  $('transportNote').textContent = S.transport==='mqtt' ? T('t_mqtt_note')
+    : S.transport==='firebase' ? T('t_fb_note')
+    : S.transport==='firestore' ? T('t_fs_note') : T('t_demo_note');
 }
-
 function saveDev(){
   const v = ($('devId').value||'').trim();
-  if(!v){ toast('اكتب معرّف الجهاز', true); return; }
+  if(!v){ toast(T('need_dev'), true); return; }
   S.dev = v; LS.set('hg_dev', v);
-  paintChips();
-  disconnectAll(); stopDemo();
+  paintChips(); disconnectAll(); stopDemo();
   if(S.transport === 'mqtt') connectMqtt(); else if(S.transport === 'firebase') connectFirebase();
-  toast('الجهاز: ' + v);
+  toast(T('dev_saved', {v}));
 }
-
 function paintChips(){
   const ids = LS.get('hg_devs', ['hakimgrow-01']);
   if(!ids.includes(S.dev)) ids.push(S.dev);
   LS.set('hg_devs', ids);
   $('devChips').innerHTML = ids.map(id=>
-    `<span class="chip ${id===S.dev?'on':''}">${id}<button onclick="delDev('${id}')">×</button></span>`
-  ).join('');
+    `<span class="chip ${id===S.dev?'on':''}">${id}<button onclick="delDev('${id}')">×</button></span>`).join('');
 }
-
 function delDev(id){
   let ids = LS.get('hg_devs', []).filter(x=>x!==id);
   LS.set('hg_devs', ids);
   if(id === S.dev && ids.length){ S.dev = ids[0]; LS.set('hg_dev', S.dev); }
-  paintChips();
-  disconnectAll(); if(S.transport==='mqtt') connectMqtt();
+  paintChips(); disconnectAll(); if(S.transport==='mqtt') connectMqtt();
 }
-
 function copyPairLink(){
   const url = location.origin + location.pathname + `?dev=${encodeURIComponent(S.dev)}&broker=${encodeURIComponent(S.broker)}#more`;
-  navigator.clipboard?.writeText(url).then(
-    ()=> toast('الرابط اتنسخ — اعمله QR من أي مولد'),
-    ()=> { $('pairNote').textContent = url; }
-  );
-  $('pairNote').textContent = 'رابط الربط: ' + url;
+  try{ navigator.clipboard.writeText(url); toast(T('copied')); }catch(e){}
+  $('pairNote').textContent = url;
 }
-
 function saveBroker(){
   S.broker = ($('brokerUrl').value||'').trim() || 'wss://broker.hivemq.com:8884/mqtt';
   LS.set('hg_broker', S.broker);
-  disconnectAll(); connectMqtt();
-  toast('اتحفظ');
+  disconnectAll(); connectMqtt(); toast(T('saved'));
 }
-
-function saveCfg(){
-  S.dbUrl = ($('dbUrl').value||'').trim().replace(/\/+$/,'');
-  LS.set('hg_db', S.dbUrl);
-  toast('اتحفظ');
-}
-
+function saveCfg(){ S.dbUrl = ($('dbUrl').value||'').trim().replace(/\/+$/,''); LS.set('hg_db', S.dbUrl); toast(T('saved')); }
 async function testConn(){
-  const url = (($('dbUrl').value||'').trim() || S.dbUrl).replace(/\/+$/,'');
-  if(!url){ toast('اكتب الرابط الأول', true); return; }
-  $('cfgNote').textContent = 'بختبر...';
+  const url = ((($('dbUrl')||{}).value||'').trim() || S.dbUrl).replace(/\/+$/,'');
+  if(!url){ toast(T('need_url'), true); return; }
+  $('cfgNote').textContent = T('testing');
   try{
     const r = await fetch(url + '/sensors/latest.json?shallow=true', {cache:'no-store'});
-    $('cfgNote').textContent = r.status === 200 ? '✅ الرابط شغال وقابل للقراءة (200).'
-      : (r.status===401||r.status===403) ? '❌ الرابط صح بس القواعد مانعة القراءة ('+r.status+').'
-      : '⚠️ رد غير متوقع: HTTP ' + r.status;
-  }catch(e){ $('cfgNote').textContent = '❌ مش قادر أوصل: ' + (e.message||e); }
+    $('cfgNote').textContent = r.status === 200 ? '✓ ' + T('test_ok')
+      : (r.status===401||r.status===403) ? '✕ ' + T('test_403') : T('test_other', {s: r.status});
+  }catch(e){ $('cfgNote').textContent = '✕ ' + T('test_fail', {e: e.message||e}); }
 }
 
-/* ---------------------------- الإقلاع ---------------------------- */
+/* ---------------- boot ---------------- */
 function boot(){
-  // رابط الربط: ?dev=...&broker=...
   const q = new URLSearchParams(location.search);
   if(q.get('dev')){ S.dev = q.get('dev'); LS.set('hg_dev', S.dev); }
   if(q.get('broker')){ S.broker = q.get('broker'); LS.set('hg_broker', S.broker); }
   if(q.get('transport')){ S.transport = q.get('transport'); LS.set('hg_transport', S.transport); }
+  if(q.get('lang')){ L = q.get('lang'); LS.set('hg_lang', L); }
 
-  $('plantSel').innerHTML = Object.entries(PLANTS).map(([k,p])=>`<option value="${k}">${p.name}</option>`).join('');
+  $('plantSel').innerHTML = Object.entries(PLANTS).map(([k,p])=>
+    `<option value="${k}">${p[L==='en'?'en':'ar']}</option>`).join('');
   $('plantSel').value = S.plant;
   $('devId').value = S.dev;
   $('brokerUrl').value = S.broker;
   $('dbUrl').value = S.dbUrl || '';
-  paintNotif();
-  paintIcons();
+  $('camShot').src = placeholder();
+  $('camShot').onerror = function(){ this.onerror = null; this.src = placeholder(); };
+  paintNotif(); paintIcons();
   const rf = $('radius'); if(rf) rf.value = (farmCfg()||{}).r || 150;
-  const ik = $('imgbbKey'); if(ik) ik.value = LS.get('hg_imgbb','');
-  paintTransport();
-  paintChips();
-  renderGallery();
-  paint();
+  $('pairNote').textContent = T('pairing');
+  paintTransport(); paintChips(); renderGallery(); renderCmdLog();
+  applyLang();
   route();
 
   if(S.transport === 'mqtt') connectMqtt();
   else if(S.transport === 'firebase') connectFirebase();
+  else if(S.transport === 'firestore') connectFirestore();
   else startDemo();
 
   setInterval(()=>{
-    if(S.ts){
-      const sec = Math.round((Date.now()-S.ts)/1000);
-      $('lastUpd').textContent = sec < 5 ? 'الآن' : sec < 60 ? `قبل ${sec} ثانية` : `قبل ${Math.round(sec/60)} دقيقة`;
-    }
+    if(S.ts) $('lastUpd').textContent = T('updated', {v: agoText()});
     checkAlerts();
   }, 1000);
-
   window.addEventListener('online', ()=>{
     if(S.transport==='mqtt') connectMqtt(); else if(S.transport==='firebase') connectFirebase();
   });
-  window.addEventListener('offline', ()=> setPill('off','غير متصل'));
-
+  window.addEventListener('offline', ()=> setPill('off', T('pill_off')));
   initPhone();
-
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.register('sw.js').catch(()=>{});
-  }
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 boot();
 </script>
-<script src="sim.js"></script>
 </body>
 </html>
