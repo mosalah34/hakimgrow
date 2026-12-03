@@ -1,0 +1,45 @@
+diff -ruN chk/lib/l10n/t.dart v12/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 17:28:10.228920649 +0200
++++ b/lib/l10n/t.dart	2026-12-03 17:33:45.571635960 +0200
+@@ -166,7 +166,7 @@
+     "ساعة": "Hour",
+     "سجل دخول": "Sign in",
+     "سجّل كل نبات باحتياجه من الحرارة والرطوبة، وقارن بينهم في نظرة واحدة.": "Record each plant with its temperature and humidity needs and compare them at a glance.",
+-    "شغال": "Running",
++    "شغالة": "Running",
+     "صحة": "Health",
+     "صور الـ Gateway وصور الموبايل في مكان واحد": "Gateway and phone photos in one place",
+     "عرض سجل الرسائل": "Show message log",
+@@ -220,7 +220,7 @@
+     "نظرة عامة": "Overview",
+     "هترجع لشاشة الدخول، ومش هتقدر تشوف البيانات أو تتحكم غير لما تسجل تاني.": "You will return to the sign-in screen and cannot see data or control anything until you sign in again.",
+     "هنبعت رابط إعادة التعيين على بريدك.": "We will send a reset link to your email.",
+-    "واقف": "Stopped",
++    "واقفة": "Stopped",
+     "وضع التشغيل": "Run mode",
+     "يدوي": "Manual",
+     "يوم": "Day",
+diff -ruN chk/lib/ui/widgets/actuator_card.dart v12/lib/ui/widgets/actuator_card.dart
+--- a/lib/ui/widgets/actuator_card.dart	2026-12-03 17:28:08.250898007 +0200
++++ b/lib/ui/widgets/actuator_card.dart	2026-12-03 17:33:45.572035297 +0200
+@@ -68,7 +68,7 @@
+               pending
+                   ? StatusPill(label: t('بانتظار التأكيد'), color: AppColors.warn, spin: true, dense: true)
+                   : StatusPill(
+-                      label: isOn ? t('شغال') : t('واقف'),
++                      label: isOn ? t('شغالة') : t('واقفة'),
+                       color: isOn ? color : AppColors.textFaint,
+                       icon: isOn ? Icons.power_settings_new : Icons.power_off,
+                       dense: true,
+diff -ruN chk/lib/ui/widgets/status_card.dart v12/lib/ui/widgets/status_card.dart
+--- a/lib/ui/widgets/status_card.dart	2026-12-03 17:28:08.250924705 +0200
++++ b/lib/ui/widgets/status_card.dart	2026-12-03 17:33:45.572065819 +0200
+@@ -153,7 +153,7 @@
+           Text(label, style: AppText.micro.copyWith(color: AppColors.text, fontSize: 11.5, fontWeight: FontWeight.w500)),
+           SizedBox(width: 6),
+           Text(
+-            pending ? '...' : (on ? t('شغال') : t('واقف')),
++            pending ? '...' : (on ? t('شغالة') : t('واقفة')),
+             style: AppText.micro.copyWith(color: color, fontWeight: FontWeight.w700, fontSize: 11),
+           ),
+         ],
