@@ -1,0 +1,45 @@
+diff -ruN v8/lib/ui/dashboard_screen.dart v9/lib/ui/dashboard_screen.dart
+--- a/lib/ui/dashboard_screen.dart	2026-12-03 06:02:39.640144886 +0200
++++ b/lib/ui/dashboard_screen.dart	2026-12-03 06:10:50.900165961 +0200
+@@ -171,15 +171,12 @@
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+-                    Row(
++                    Wrap(
++                      crossAxisAlignment: WrapCrossAlignment.center,
++                      spacing: Insets.s,
++                      runSpacing: 4,
+                       children: [
+-                        Flexible(
+-                          child: Text(t('حالة المحمية'),
+-                              style: AppText.title.copyWith(fontSize: 16),
+-                              maxLines: 1,
+-                              overflow: TextOverflow.ellipsis),
+-                        ),
+-                        SizedBox(width: Insets.s),
++                        Text(t('حالة المحمية'), style: AppText.title.copyWith(fontSize: 16)),
+                         StatusPill(
+                           label: t(s.healthLabel),
+                           color: s.healthScore >= 70 ? AppColors.ok : (s.healthScore >= 50 ? AppColors.warn : AppColors.danger),
+diff -ruN v8/lib/ui/login_screen.dart v9/lib/ui/login_screen.dart
+--- a/lib/ui/login_screen.dart	2026-12-03 06:02:39.640449482 +0200
++++ b/lib/ui/login_screen.dart	2026-12-03 06:10:50.900184849 +0200
+@@ -129,7 +129,7 @@
+                                 controller: _email,
+                                 enabled: !busy,
+                                 textDirection: TextDirection.ltr,
+-                                textAlign: TextAlign.right,
++                                textAlign: L10n.isEn ? TextAlign.left : TextAlign.right,
+                                 keyboardType: TextInputType.emailAddress,
+                                 autofillHints: [AutofillHints.email],
+                                 textInputAction: TextInputAction.next,
+@@ -322,7 +322,7 @@
+             controller: _ctl,
+             enabled: !_busy && !_sent,
+             textDirection: TextDirection.ltr,
+-            textAlign: TextAlign.right,
++            textAlign: L10n.isEn ? TextAlign.left : TextAlign.right,
+             decoration: InputDecoration(labelText: t('البريد الإلكتروني')),
+           ),
+           if (_msg != null) ...[
