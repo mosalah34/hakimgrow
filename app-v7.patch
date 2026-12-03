@@ -1,0 +1,683 @@
+Binary files v6/assets/fonts/Tajawal-Bold.ttf and v7/assets/fonts/Tajawal-Bold.ttf differ
+Binary files v6/assets/fonts/Tajawal-ExtraBold.ttf and v7/assets/fonts/Tajawal-ExtraBold.ttf differ
+Binary files v6/assets/fonts/Tajawal-Medium.ttf and v7/assets/fonts/Tajawal-Medium.ttf differ
+Binary files v6/assets/fonts/Tajawal-Regular.ttf and v7/assets/fonts/Tajawal-Regular.ttf differ
+diff -ruN v6/lib/app.dart v7/lib/app.dart
+--- a/lib/app.dart	2026-12-03 04:39:16.000000000 +0200
++++ b/lib/app.dart	2026-12-03 05:59:23.618537990 +0200
+@@ -1,5 +1,6 @@
+ import 'package:flutter/material.dart';
+ 
++import 'l10n/t.dart';
+ import 'design/theme.dart';
+ import 'design/tokens.dart';
+ import 'state/app_state.dart';
+@@ -32,14 +33,14 @@
+     return AppScope(
+       state: _state,
+       child: AnimatedBuilder(
+-        animation: _state,
++        animation: Listenable.merge(<Listenable>[_state, L10n.lang]),
+         builder: (context, _) {
+           return MaterialApp(
+-            title: 'حكيم · المزرعة الذكية',
++            title: tx('حكيم · المزرعة الذكية', 'HakimGrow · Smart Farm'),
+             debugShowCheckedModeBanner: false,
+             theme: buildAppTheme(),
+             builder: (context, child) => Directionality(
+-              textDirection: TextDirection.rtl,
++              textDirection: L10n.isEn ? TextDirection.ltr : TextDirection.rtl,
+               child: MediaQuery.withClampedTextScaling(
+                 minScaleFactor: 0.9,
+                 maxScaleFactor: 1.15,
+@@ -60,8 +61,8 @@
+ 
+   Widget _gate() {
+     if (!_state.booted) return const _Splash(key: ValueKey('splash'));
+-    if (!_state.isAuthenticated) return const LoginScreen(key: ValueKey('login'));
+-    return const AppShell(key: ValueKey('shell'));
++    if (!_state.isAuthenticated) return LoginScreen(key: const ValueKey('login'));
++    return AppShell(key: const ValueKey('shell'));
+   }
+ }
+ 
+@@ -91,7 +92,7 @@
+               child: const Icon(Icons.eco_rounded, color: AppColors.primaryInk, size: 38),
+             ),
+             const SizedBox(height: Insets.l),
+-            Text('حكيم', style: AppText.display.copyWith(fontSize: 26)),
++            Text(t('حكيم'), style: AppText.display.copyWith(fontSize: 26)),
+             const SizedBox(height: Insets.xl),
+             const SizedBox(
+               width: 22,
+diff -ruN v6/lib/design/components.dart v7/lib/design/components.dart
+--- a/lib/design/components.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/design/components.dart	2026-12-03 05:59:23.619505465 +0200
+@@ -440,3 +440,71 @@
+       ]),
+     ));
+ }
++
++
++/// One-tap language switch (ع / EN). Used on the login screen and in Settings,
++/// so the language can be changed without digging through menus.
++class LangToggle extends StatelessWidget {
++  const LangToggle({super.key, this.onChanged});
++
++  /// Called right after the switch so the host screen can rebuild itself.
++  final VoidCallback? onChanged;
++
++  @override
++  Widget build(BuildContext context) {
++    final en = L10n.isEn;
++    return PressableScale(
++      onTap: () {
++        L10n.toggle();
++        onChanged?.call();
++      },
++      child: Semantics(
++        button: true,
++        label: t('تبديل لغة التطبيق — عربي أو إنجليزي'),
++        child: Container(
++          padding: const EdgeInsets.all(3),
++          decoration: BoxDecoration(
++            color: AppColors.alpha(AppColors.textMuted, .08),
++            borderRadius: Radii.all(999),
++            border: Border.all(color: AppColors.outlineSoft),
++          ),
++          child: Row(
++            mainAxisSize: MainAxisSize.min,
++            children: <Widget>[
++              _LangSeg(label: 'ع', selected: !en),
++              _LangSeg(label: 'EN', selected: en),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++class _LangSeg extends StatelessWidget {
++  const _LangSeg({required this.label, required this.selected});
++  final String label;
++  final bool selected;
++
++  @override
++  Widget build(BuildContext context) {
++    return AnimatedContainer(
++      duration: Motion.fast,
++      curve: Motion.curve,
++      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
++      decoration: BoxDecoration(
++        color: selected ? AppColors.primary : Colors.transparent,
++        borderRadius: Radii.all(999),
++      ),
++      child: Text(
++        label,
++        style: AppText.micro.copyWith(
++          fontSize: 11,
++          height: 1.2,
++          fontWeight: FontWeight.w700,
++          color: selected ? AppColors.primaryInk : AppColors.textMuted,
++        ),
++      ),
++    );
++  }
++}
+diff -ruN v6/lib/l10n/t.dart v7/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 05:13:15.000000000 +0200
++++ b/lib/l10n/t.dart	2026-12-03 05:59:23.620523286 +0200
+@@ -224,6 +224,30 @@
+     "وضع التشغيل": "Run mode",
+     "يدوي": "Manual",
+     "يوم": "Day",
++    "بدء التطبيق خد وقت أطول من المتوقع. لو الشاشة دي فضلت واقفة، اقفل التطبيق وافتحه تاني.": "Startup took longer than expected. If this screen stays stuck, close the app and open it again.",
++    // --- English coverage pass (v7) ---
++    "ممتاز": "Excellent",
++    "جيد": "Good",
++    "خطر": "Critical",
++    "صورة سابقة": "photos",
++    "نبات مسجل": "plants",
++    "التربة جافة — شغّل الري أو سيب الوضع تلقائي.": "Soil is dry — start irrigation or leave it on auto.",
++    "التربة مشبعة زيادة — أوقف الري شوية.": "Soil is too wet — pause irrigation for a bit.",
++    "الخزان فاضي — لازم تعبّيه، المضخة مقفولة للحماية.": "Tank is empty — refill it; the pump is locked for protection.",
++    "الحرارة عالية — شغّل المروحة أو ظلل المكان.": "Temperature is high — start the fan or shade the area.",
++    "الجو بارد — قلل التهوية.": "It is cold — reduce ventilation.",
++    "الإضاءة ضعيفة — شغّل إضاءة النمو.": "Light is low — turn on the grow light.",
++    "كل المؤشرات في النطاق الطبيعي.": "All readings are in the normal range.",
++    "البريد أو كلمة السر مش صح. راجعهم وجرب تاني.": "Wrong email or password. Check them and try again.",
++    "مفيش حساب بالبريد ده. اعمل حساب جديد أو راجع البريد.": "No account with this email. Create one or check the address.",
++    "مش قادر أوصل للسيرفر. اتأكد من الإنترنت وجرب تاني.": "Cannot reach the server. Check your connection and try again.",
++    "محاولات كتير غلط. استنى شوية وجرب تاني.": "Too many attempts. Wait a moment and try again.",
++    "كلمة السر ضعيفة — 6 حروف على الأقل.": "Password is too weak — at least 6 characters.",
++    "البريد ده متسجل قبل كده. سجل دخول بدل ما تعمل حساب.": "This email is already registered. Sign in instead.",
++    "الحساب ده موقوف. كلم مسؤول المشروع.": "This account is disabled. Contact the project owner.",
++    "الجلسة انتهت. سجل دخول تاني.": "Session expired. Sign in again.",
++    "حصل خطأ غير متوقع. جرب تاني.": "Something went wrong. Try again.",
++    "مفيش إنترنت — فاتح بجلسة محفوظة. البيانات هتتحدث أول ما الاتصال يرجع.": "No internet — running on a saved session. Data updates when the connection returns.",
+ };
+ 
+   /// Called after the language changes so the app can rebuild and persist.
+@@ -240,3 +264,6 @@
+ 
+ /// Translate a UI string: Arabic source text in, current-language text out.
+ String t(String ar) => L10n.t(ar);
++
++/// Pick between two phrasings when the string is built from values.
++String tx(String ar, String en) => L10n.isEn ? en : ar;
+diff -ruN v6/lib/state/app_state.dart v7/lib/state/app_state.dart
+--- a/lib/state/app_state.dart	2026-12-03 04:40:36.000000000 +0200
++++ b/lib/state/app_state.dart	2026-12-03 05:59:23.623213100 +0200
+@@ -7,6 +7,7 @@
+ import 'package:image_picker/image_picker.dart';
+ import 'package:shared_preferences/shared_preferences.dart';
+ 
++import '../l10n/t.dart';
+ import '../models/models.dart';
+ import '../services/auth_service.dart';
+ import '../services/ble_service.dart';
+@@ -64,7 +65,8 @@
+   final AuthService auth;
+   late final MqttService _mqtt;
+   late final BleService _ble;
+-  late final CloudService _cloud;
++  // Rebuilt whenever settings change, so it cannot be late final.
++  late CloudService _cloud;
+   final NotificationService _notifications = NotificationService();
+   final ImagePicker _picker = ImagePicker();
+ 
+@@ -128,13 +130,22 @@
+   List<HistoryPoint> get sortedHistory => List<HistoryPoint>.from(history)..sort((a, b) => a.t.compareTo(b.t));
+ 
+   // -------------------------------------------------------------------- boot
++  bool bootTimedOut = false;
++
+   Future<void> boot() async {
+-    await _loadPrefs();
++    // Watchdog: if any startup step stalls (plugin, platform channel, network),
++    // the app still lands on a usable screen with a visible notice instead of
++    // spinning on the splash forever.
++    Timer(const Duration(seconds: 8), _failOpen);
++
++    await _guard('prefs', () => _loadPrefs().timeout(const Duration(seconds: 5)));
+     _cloudSettings();
+-    await _notifications.init();
++
++    // Alerts are a nicety; their permission dialog must never hold up boot.
++    unawaited(_guard('notifications', () => _notifications.init().timeout(const Duration(seconds: 4))));
+ 
+     try {
+-      final restored = await auth.restore();
++      final restored = await auth.restore().timeout(const Duration(seconds: 6));
+       authStatus = restored ? AuthStatus.signedIn : AuthStatus.signedOut;
+       authError = null;
+     } on AuthException catch (e) {
+@@ -154,8 +165,37 @@
+     if (isAuthenticated) _startLive();
+   }
+ 
++  /// Startup overran its budget: open the app with an honest message instead
++  /// of leaving the splash spinning.
++  void _failOpen() {
++    if (_booted) return;
++    bootTimedOut = true;
++    if (authStatus == AuthStatus.signingIn) {
++      authStatus = auth.session != null ? AuthStatus.offlineSession : AuthStatus.signedOut;
++    }
++    authError ??= 'بدء التطبيق خد وقت أطول من المتوقع. لو الشاشة دي فضلت واقفة، اقفل التطبيق وافتحه تاني.';
++    _booted = true;
++    notifyListeners();
++  }
++
++  /// Runs a boot step, logging and swallowing failures: boot must never hang
++  /// or crash the app on a device with no network or no platform plugin.
++  Future<void> _guard(String what, Future<void> Function() step) async {
++    try {
++      await step();
++    } catch (e) {
++      debugPrint('boot/$what failed: $e');
++    }
++  }
++
+   Future<void> _loadPrefs() async {
+     final p = await SharedPreferences.getInstance();
++    final savedLang = p.getString('lang');
++    if (savedLang == 'en') L10n.lang.value = AppLang.en;
++    L10n.onChanged = () async {
++      final sp = await SharedPreferences.getInstance();
++      await sp.setString('lang', L10n.isEn ? 'en' : 'ar');
++    };
+     dev = p.getString('dev') ?? dev;
+     host = p.getString('host') ?? host;
+     port = p.getInt('port') ?? port;
+diff -ruN v6/lib/ui/camera_screen.dart v7/lib/ui/camera_screen.dart
+--- a/lib/ui/camera_screen.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/ui/camera_screen.dart	2026-12-03 05:59:23.623633062 +0200
+@@ -57,7 +57,7 @@
+                   _LatestPhoto(shot: latest),
+                 if (gallery.isNotEmpty) ...[
+                   SizedBox(height: Insets.xl),
+-                  SectionHeader(title: t('المعرض'), subtitle: '${gallery.length} صورة سابقة'),
++                  SectionHeader(title: t('المعرض'), subtitle: tx('${gallery.length} صورة سابقة', '${gallery.length} photos')),
+                   _Gallery(shots: gallery),
+                 ],
+               ],
+@@ -129,7 +129,7 @@
+               icon: s.captureState == CaptureState.error || s.captureState == CaptureState.uploadFailed
+                   ? Icons.error_outline
+                   : Icons.info_outline,
+-              title: s.cameraMessage,
++              title: t(s.cameraMessage),
+               color: s.captureState == CaptureState.error
+                   ? AppColors.danger
+                   : s.captureState == CaptureState.uploadFailed
+diff -ruN v6/lib/ui/control_screen.dart v7/lib/ui/control_screen.dart
+--- a/lib/ui/control_screen.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/ui/control_screen.dart	2026-12-03 05:59:23.624275002 +0200
+@@ -34,7 +34,8 @@
+                     icon: Icons.link_off,
+                     title: t('التحكم مقفول دلوقتي'),
+                     message: s.queued > 0
+-                        ? 'مفيش اتصال بالعقدة. ${s.queued} أمر في الطابور وهيتنفذ أول ما الاتصال يرجع.'
++                        ? tx('مفيش اتصال بالعقدة. ${s.queued} أمر في الطابور وهيتنفذ أول ما الاتصال يرجع.',
++                            'No link to the node. ${s.queued} command(s) queued and they will run when the link returns.')
+                         : t('مفيش اتصال بالعقدة ولا بالبلوتوث. الأوامر بتتحفظ في الطابور وتتنفذ لما الاتصال يرجع.'),
+                     action: TextButton(
+                       onPressed: s.reconnect,
+@@ -60,7 +61,7 @@
+                       : offline
+                           ? t('محتاج اتصال بالعقدة')
+                           : null,
+-                  footer: 'مرات التشغيل في الجلسة: ${s.pumpRuns}',
++                  footer: tx('مرات التشغيل في الجلسة: ${s.pumpRuns}', 'Runs this session: ${s.pumpRuns}'),
+                   onToggle: () => _toggle(context, s, 'pump', !r.pump, t('مضخة الري')),
+                 ),
+                 SizedBox(height: Insets.m),
+@@ -220,7 +221,8 @@
+     if (!sent) {
+       showAppSnack(context, t('مفيش اتصال — الأمر في الطابور وهيتنفذ لما الاتصال يرجع'), error: true);
+     } else {
+-      showAppSnack(context, 'اتبعت: ${on ? 'تشغيل' : 'إيقاف'} $label — مستني تأكيد العقدة');
++      showAppSnack(context, tx('اتبعت: ${on ? 'تشغيل' : 'إيقاف'} $label — مستني تأكيد العقدة',
++          'Sent: ${on ? 'On' : 'Off'} $label — waiting for the node to confirm'));
+     }
+   }
+ 
+@@ -229,7 +231,7 @@
+     return showDialog<bool>(
+       context: context,
+       builder: (ctx) => AlertDialog(
+-        title: Text('${on ? 'تشغيل' : 'إيقاف'} $label؟'),
++        title: Text(tx('${on ? 'تشغيل' : 'إيقاف'} $label؟', 'Turn ${on ? 'on' : 'off'} $label?')),
+         content: Text(
+           isPump && on
+               ? t('المضخة هتشتغل لحد ما التربة توصل للحد المطلوب أو توقفها بنفسك.')
+diff -ruN v6/lib/ui/dashboard_screen.dart v7/lib/ui/dashboard_screen.dart
+--- a/lib/ui/dashboard_screen.dart	2026-12-03 05:40:51.000000000 +0200
++++ b/lib/ui/dashboard_screen.dart	2026-12-03 05:59:23.624608531 +0200
+@@ -24,10 +24,10 @@
+ class _DashboardScreenState extends State<DashboardScreen> {
+   MetricKind _metric = MetricKind.soil;
+   int _rangeIndex = 0;
+-  static final _ranges = [
+-    (Duration(hours: 1), t('ساعة')),
+-    (Duration(hours: 6), t('6 ساعات')),
+-    (Duration(hours: 24), t('يوم')),
++  static const _ranges = [
++    (Duration(hours: 1), 'ساعة'),
++    (Duration(hours: 6), '6 ساعات'),
++    (Duration(hours: 24), 'يوم'),
+   ];
+ 
+   @override
+@@ -94,8 +94,12 @@
+         icon: connecting ? Icons.sync : Icons.cloud_off,
+         title: connecting ? t('بيتصل بالبروكر...') : t('مفيش اتصال بالعقدة'),
+         message: connecting
+-            ? 'بيجرب ${s.linkEndpoint.isEmpty ? 'بروكرات MQTT' : s.linkEndpoint}'
+-            : 'اللي شايفه آخر قراءة وصلت${s.queued > 0 ? ' · ${s.queued} أمر مستني الاتصال' : ''}. هيعيد المحاولة تلقائيًا.',
++            ? tx('بيجرب ${s.linkEndpoint.isEmpty ? 'بروكرات MQTT' : s.linkEndpoint}',
++                'Trying ${s.linkEndpoint.isEmpty ? 'MQTT brokers' : s.linkEndpoint}')
++            : tx(
++                'اللي شايفه آخر قراءة وصلت${s.queued > 0 ? ' · ${s.queued} أمر مستني الاتصال' : ''}. هيعيد المحاولة تلقائيًا.',
++                'Showing the last reading received${s.queued > 0 ? ' · ${s.queued} command(s) waiting for the link' : ''}. Retrying automatically.',
++              ),
+         color: connecting ? AppColors.info : AppColors.warn,
+         action: TextButton(
+           onPressed: s.reconnect,
+@@ -172,7 +176,7 @@
+                         Text(t('حالة المحمية'), style: AppText.title.copyWith(fontSize: 16)),
+                         SizedBox(width: Insets.s),
+                         StatusPill(
+-                          label: s.healthLabel,
++                          label: t(s.healthLabel),
+                           color: s.healthScore >= 70 ? AppColors.ok : (s.healthScore >= 50 ? AppColors.warn : AppColors.danger),
+                           dense: true,
+                         ),
+@@ -188,7 +192,8 @@
+                       children: [
+                         Icon(Icons.schedule, size: 12, color: AppColors.textFaint),
+                         SizedBox(width: 4),
+-                        Text('آخر تحديث ${_updated(r.ts)}', style: AppText.micro.copyWith(fontSize: 10.5)),
++                        Text(tx('آخر تحديث ${_updated(r.ts)}', 'Updated ${_updated(r.ts)}'),
++                            style: AppText.micro.copyWith(fontSize: 10.5)),
+                       ],
+                     ),
+                   ],
+@@ -259,13 +264,14 @@
+                   children: [
+                     Text(t('تطور القراءات'), style: AppText.title.copyWith(fontSize: 16)),
+                     SizedBox(height: 2),
+-                    Text('${pts.length} قراءة في آخر ${range.$2}', style: AppText.micro.copyWith(fontSize: 10.5)),
++                    Text(tx('${pts.length} قراءة في آخر ${t(range.$2)}', '${pts.length} readings in the last ${t(range.$2)}'),
++                        style: AppText.micro.copyWith(fontSize: 10.5)),
+                   ],
+                 ),
+               ),
+               SegmentedChoice<int>(
+                 values: [0, 1, 2],
+-                labels: _ranges.map((e) => e.$2).toList(),
++                labels: _ranges.map((e) => t(e.$2)).toList(),
+                 selected: _rangeIndex,
+                 dense: true,
+                 onChanged: (i) => setState(() => _rangeIndex = i),
+@@ -509,8 +515,8 @@
+     if (ts == null) return t('مفيش قراءة');
+     final d = DateTime.now().difference(ts);
+     if (d.inSeconds < 10) return t('دلوقتي');
+-    if (d.inSeconds < 60) return 'منذ ${d.inSeconds} ثانية';
+-    if (d.inMinutes < 60) return 'منذ ${d.inMinutes} دقيقة';
+-    return 'منذ ${d.inHours} ساعة';
++    if (d.inSeconds < 60) return tx('منذ ${d.inSeconds} ثانية', '${d.inSeconds}s ago');
++    if (d.inMinutes < 60) return tx('منذ ${d.inMinutes} دقيقة', '${d.inMinutes}m ago');
++    return tx('منذ ${d.inHours} ساعة', '${d.inHours}h ago');
+   }
+ }
+diff -ruN v6/lib/ui/login_screen.dart v7/lib/ui/login_screen.dart
+--- a/lib/ui/login_screen.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/ui/login_screen.dart	2026-12-03 05:59:23.624918675 +0200
+@@ -96,6 +96,11 @@
+                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                       children: [
+                         SizedBox(height: Insets.xxl),
++                        Align(
++                          alignment: AlignmentDirectional.centerEnd,
++                          child: LangToggle(onChanged: () => setState(() {})),
++                        ),
++                        SizedBox(height: Insets.s),
+                         _Brand(),
+                         SizedBox(height: Insets.xxxl),
+                         Form(
+@@ -115,7 +120,7 @@
+                               if (state.authError != null) ...[
+                                 InlineNotice(
+                                   icon: state.authStatus == AuthStatus.offlineSession ? Icons.cloud_off : Icons.error_outline,
+-                                  title: state.authError!,
++                                  title: t(state.authError!),
+                                   color: state.authStatus == AuthStatus.offlineSession ? AppColors.warn : AppColors.danger,
+                                 ),
+                                 SizedBox(height: Insets.l),
+@@ -222,7 +227,7 @@
+                                 ],
+                               ),
+                               SizedBox(height: Insets.s),
+-                              Text('الإصدار ${AppConfig.appVersion}', style: AppText.micro.copyWith(fontSize: 10)),
++                              Text(tx('الإصدار ${AppConfig.appVersion}', 'Version ${AppConfig.appVersion}'), style: AppText.micro.copyWith(fontSize: 10)),
+                             ],
+                           ),
+                         ),
+diff -ruN v6/lib/ui/plants_screen.dart v7/lib/ui/plants_screen.dart
+--- a/lib/ui/plants_screen.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/ui/plants_screen.dart	2026-12-03 05:59:23.625245704 +0200
+@@ -22,7 +22,7 @@
+         children: [
+           ScreenHeader(
+             title: t('بنك النباتات'),
+-            subtitle: '${s.plants.length} نبات مسجل',
++            subtitle: tx('${s.plants.length} نبات مسجل', '${s.plants.length} plants'),
+             actions: [
+               IconButton(
+                 onPressed: () => _openEditor(context, s, null),
+@@ -137,7 +137,7 @@
+       context: context,
+       builder: (ctx) => AlertDialog(
+         title: Text(t('حذف النبات؟')),
+-        content: Text('هيتشال "${p.name}" من بنك النباتات.'),
++        content: Text(tx('هيتشال "${p.name}" من بنك النباتات.', 'Removing "${p.name}" from the plant bank.')),
+         actions: [
+           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء'), style: TextStyle(color: AppColors.textMuted))),
+           FilledButton(
+@@ -217,7 +217,8 @@
+                 Text(plant.name, style: AppText.bodyStrong.copyWith(fontWeight: FontWeight.w700, fontSize: 13.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                 SizedBox(height: 2),
+                 Text(
+-                  'تربة ${plant.soilMoist.toStringAsFixed(0)}% · جو ${plant.airTemp.toStringAsFixed(0)}°',
++                  tx('تربة ${plant.soilMoist.toStringAsFixed(0)}% · جو ${plant.airTemp.toStringAsFixed(0)}°',
++                      'Soil ${plant.soilMoist.toStringAsFixed(0)}% · Air ${plant.airTemp.toStringAsFixed(0)}°'),
+                   style: AppText.micro.copyWith(fontSize: 10),
+                   maxLines: 1,
+                   overflow: TextOverflow.ellipsis,
+@@ -396,7 +397,9 @@
+       light: _light ? 1 : 0,
+     );
+     widget.state.savePlant(p);
+-    showAppSnack(context, widget.plant == null ? 'اتضاف ${p.name}' : 'اتحفظت تعديلات ${p.name}');
++    showAppSnack(context, widget.plant == null
++        ? tx('اتضاف ${p.name}', 'Added ${p.name}')
++        : tx('اتحفظت تعديلات ${p.name}', 'Saved ${p.name}'));
+     Navigator.pop(context);
+   }
+ }
+diff -ruN v6/lib/ui/settings_screen.dart v7/lib/ui/settings_screen.dart
+--- a/lib/ui/settings_screen.dart	2026-12-03 05:13:48.000000000 +0200
++++ b/lib/ui/settings_screen.dart	2026-12-03 05:59:23.625621246 +0200
+@@ -62,11 +62,13 @@
+       backgroundColor: AppColors.bg,
+       appBar: AppBar(
+         title: Text(t('الإعدادات')),
+-        leading: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_forward)),
++        leading: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back)),
+       ),
+       body: ListView(
+         padding: EdgeInsets.fromLTRB(Insets.l, Insets.s, Insets.l, Insets.huge),
+         children: [
++          _language(s),
++          SizedBox(height: Insets.l),
+           _account(s),
+           SizedBox(height: Insets.l),
+           _connection(s),
+@@ -82,6 +84,29 @@
+   }
+ 
+   // ------------------------------------------------------------------ pieces
++  Widget _language(AppState s) {
++    return AppCard(
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          Row(
++            children: [
++              Icon(Icons.translate_rounded, size: 18, color: AppColors.textMuted),
++              SizedBox(width: Insets.s),
++              Expanded(child: Text(t('اللغة'), style: AppText.title.copyWith(fontSize: 15))),
++              LangToggle(onChanged: () => setState(() {})),
++            ],
++          ),
++          SizedBox(height: Insets.s),
++          Text(
++            t('التبديل بضغطة واحدة — التطبيق بيشتغل بالعربي والإنجليزي، والعربي هو الافتراضي.'),
++            style: AppText.caption.copyWith(height: 1.5),
++          ),
++        ],
++      ),
++    );
++  }
++
+   Widget _account(AppState s) {
+     return AppCard(
+       child: Column(
+@@ -194,7 +219,7 @@
+           ),
+           if (s.linkError.isNotEmpty) ...[
+             SizedBox(height: Insets.s),
+-            Text('آخر خطأ: ${s.linkError}', style: AppText.micro.copyWith(fontSize: 10, color: AppColors.warn), maxLines: 2, overflow: TextOverflow.ellipsis),
++            Text(tx('آخر خطأ: ${s.linkError}', 'Last error: ${s.linkError}'), style: AppText.micro.copyWith(fontSize: 10, color: AppColors.warn), maxLines: 2, overflow: TextOverflow.ellipsis),
+           ],
+           SizedBox(height: Insets.s),
+           GestureDetector(
+@@ -294,7 +319,7 @@
+           ),
+           if (s.wifiStatus.isNotEmpty) ...[
+             SizedBox(height: Insets.s),
+-            Text(s.wifiStatus, style: AppText.micro.copyWith(fontSize: 10.5, color: AppColors.textMuted, height: 1.5)),
++            Text(t(s.wifiStatus), style: AppText.micro.copyWith(fontSize: 10.5, color: AppColors.textMuted, height: 1.5)),
+           ],
+         ],
+       ),
+diff -ruN v6/lib/ui/shell.dart v7/lib/ui/shell.dart
+--- a/lib/ui/shell.dart	2026-12-03 05:13:59.000000000 +0200
++++ b/lib/ui/shell.dart	2026-12-03 05:59:23.625924180 +0200
+@@ -21,7 +21,7 @@
+ class _AppShellState extends State<AppShell> {
+   int _index = 0;
+ 
+-  static final _destinations = [
++  List<(IconData, IconData, String)> get _destinations => [
+     (Icons.grid_view_rounded, Icons.grid_view_outlined, t('نظرة عامة')),
+     (Icons.tune_rounded, Icons.tune, t('التحكم')),
+     (Icons.photo_camera_rounded, Icons.photo_camera_outlined, t('الكاميرا')),
+diff -ruN v6/test/boot_test.dart v7/test/boot_test.dart
+--- a/test/boot_test.dart	1970-01-01 02:00:00.000000000 +0200
++++ b/test/boot_test.dart	2026-12-03 05:59:23.627268552 +0200
+@@ -0,0 +1,24 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++import 'package:hakimgrow/app.dart';
++import 'package:hakimgrow/ui/login_screen.dart';
++
++void main() {
++  testWidgets('app lands on the login screen and never hangs on the splash', (tester) async {
++    SharedPreferences.setMockInitialValues(<String, Object>{});
++    await tester.pumpWidget(const HakimGrowApp());
++
++    // First frame: splash, while boot runs in the background.
++    await tester.pump();
++
++    // Give boot its budget (prefs 5s / auth 6s) plus the watchdog window.
++    for (var i = 0; i < 10; i++) {
++      await tester.pump(const Duration(seconds: 1));
++    }
++
++    expect(find.byType(LoginScreen), findsOneWidget);
++    expect(find.byType(CircularProgressIndicator), findsNothing);
++  });
++}
+diff -ruN v6/test/shots_test.dart v7/test/shots_test.dart
+--- a/test/shots_test.dart	2026-12-03 05:36:23.000000000 +0200
++++ b/test/shots_test.dart	2026-12-03 05:59:23.628249788 +0200
+@@ -56,7 +56,10 @@
+           child: MaterialApp(
+             debugShowCheckedModeBanner: false,
+             theme: buildAppTheme(),
+-            builder: (context, c) => Directionality(textDirection: TextDirection.rtl, child: c ?? const SizedBox()),
++            builder: (context, c) => Directionality(
++              textDirection: L10n.isEn ? TextDirection.ltr : TextDirection.rtl,
++              child: c ?? const SizedBox(),
++            ),
+             home: child,
+           ),
+         ),
+@@ -105,7 +108,8 @@
+     // 4) Control tab
+     if (!_want('3')) { state.authStatus = AuthStatus.signedIn; await pumpApp(AppShell()); }
+     await tester.tap(find.text('التحكم'));
+-    await tester.pump(const Duration(milliseconds: 500));
++    await tester.pump(const Duration(milliseconds: 400));
++    await tester.pump(const Duration(milliseconds: 1200));
+     await capture('04_control');
+ 
+     }
+@@ -113,7 +117,8 @@
+     // 5) Camera tab
+     if (!_want('3')) { state.authStatus = AuthStatus.signedIn; await pumpApp(AppShell()); }
+     await tester.tap(find.text('الكاميرا'));
+-    await tester.pump(const Duration(milliseconds: 500));
++    await tester.pump(const Duration(milliseconds: 400));
++    await tester.pump(const Duration(milliseconds: 1200));
+     await capture('05_camera');
+ 
+     }
+@@ -121,17 +126,18 @@
+     // 6) Plants tab
+     if (!_want('3')) { state.authStatus = AuthStatus.signedIn; await pumpApp(AppShell()); }
+     await tester.tap(find.text('النباتات'));
+-    await tester.pump(const Duration(milliseconds: 500));
++    await tester.pump(const Duration(milliseconds: 400));
++    await tester.pump(const Duration(milliseconds: 1200));
+     await capture('06_plants');
+ 
+     }
+     if (_want('7')) {
+     // 7) Settings (pushed)
+-    if (!_want('3')) { state.authStatus = AuthStatus.signedIn; await pumpApp(AppShell()); }
+-    await tester.tap(find.text('نظرة عامة'));
+-    await tester.pump(const Duration(milliseconds: 500));
++    state.authStatus = AuthStatus.signedIn;
++    await pumpApp(AppShell());
+     await tester.tap(find.byIcon(Icons.settings_outlined));
+-    await tester.pump(const Duration(milliseconds: 700));
++    await tester.pump(const Duration(milliseconds: 500));
++    await tester.pump(const Duration(milliseconds: 900));
+     await capture('07_settings');
+ 
+     }
+@@ -176,6 +182,46 @@
+       await capture('en_dashboard');
+       L10n.lang.value = AppLang.ar;
+     }
++    if (_want('en_settings')) {
++      L10n.lang.value = AppLang.en;
++      state.authStatus = AuthStatus.signedIn;
++      await pumpApp(AppShell());
++      await tester.tap(find.byIcon(Icons.settings_outlined));
++      await tester.pump(const Duration(milliseconds: 500));
++      await tester.pump(const Duration(milliseconds: 900));
++      await capture('en_settings');
++      L10n.lang.value = AppLang.ar;
++    }
++    if (_want('en_control')) {
++      L10n.lang.value = AppLang.en;
++      state.authStatus = AuthStatus.signedIn;
++      await pumpApp(AppShell());
++      await tester.tap(find.byIcon(Icons.tune));
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.pump(const Duration(milliseconds: 1200));
++      await capture('en_control');
++      L10n.lang.value = AppLang.ar;
++    }
++    if (_want('en_camera')) {
++      L10n.lang.value = AppLang.en;
++      state.authStatus = AuthStatus.signedIn;
++      await pumpApp(AppShell());
++      await tester.tap(find.byIcon(Icons.photo_camera_outlined));
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.pump(const Duration(milliseconds: 1200));
++      await capture('en_camera');
++      L10n.lang.value = AppLang.ar;
++    }
++    if (_want('en_plants')) {
++      L10n.lang.value = AppLang.en;
++      state.authStatus = AuthStatus.signedIn;
++      await pumpApp(AppShell());
++      await tester.tap(find.byIcon(Icons.local_florist_outlined));
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.pump(const Duration(milliseconds: 1200));
++      await capture('en_plants');
++      L10n.lang.value = AppLang.ar;
++    }
+   });
+ }
+ 
