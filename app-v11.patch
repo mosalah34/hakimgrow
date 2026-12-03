@@ -1,0 +1,650 @@
+diff -ruN base/lib/l10n/t.dart v11/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 06:44:48.533940422 +0200
++++ b/lib/l10n/t.dart	2026-12-03 17:28:01.873275692 +0200
+@@ -15,14 +15,14 @@
+     "اللغة": "Language",
+     "تبديل لغة التطبيق — عربي أو إنجليزي": "Switch the app language — Arabic or English",
+     "6 ساعات": "6 hours",
+-    "MQTT (بروكر)": "MQTT (broker)",
++    "MQTT (Broker)": "MQTT (broker)",
+     "MQTT عبر WSS": "MQTT over WSS",
+     "freeimage.host key (بديل)": "freeimage.host key (optional)",
+     "}. هيعيد المحاولة تلقائيًا.": "}. Retrying automatically.",
+     "آخر الرسائل": "Recent messages",
+-    "آخر رد من العقدة": "Last node reply",
++    "آخر رد من الـ Node": "Last node reply",
+     "آخر صورة": "Last photo",
+-    "آخر قراءة من العقدة، مع اتجاه التغير": "Latest reading from the node, with the trend",
++    "آخر قراءة من الـ Node، مع اتجاه التغير": "Latest reading from the node, with the trend",
+     "أدنى": "Low",
+     "أعلى": "High",
+     "أول مرة على الجهاز ده؟": "First time on this device?",
+@@ -53,11 +53,11 @@
+     "اكتب اسم النبات": "Enter the plant name",
+     "اكتب البريد الأول": "Enter your email first",
+     "الآن": "Now",
+-    "الأمر هيتبعت للعقدة، والتطبيق هيستنى التأكيد قبل ما يعرض الحالة الجديدة.": "The command goes to the node and the app waits for its acknowledgement before showing the new state.",
++    "الأمر هيتبعت للـ Node، والتطبيق هيستنى التأكيد قبل ما يعرض الحالة الجديدة.": "The command goes to the node and the app waits for its acknowledgement before showing the new state.",
+     "الإصدار": "Version",
+     "الإضاءة": "Light",
+     "الإعدادات": "Settings",
+-    "الاتصال بالعقدة": "Node connection",
++    "الاتصال بالـ Node": "Node connection",
+     "الاحتياجات دي بتتستخدم في المقارنة والتوصيات.": "These needs drive the comparison and the recommendations.",
+     "البريد الإلكتروني": "Email",
+     "البريد مش شكله صح": "That email does not look right",
+@@ -67,25 +67,25 @@
+     "التربة": "Soil",
+     "التربة جافة ومحتاجة ري": "Soil is dry and needs water",
+     "التربة مشبعة": "Soil is saturated",
+-    "التقاط من الجيت واي": "Capture from gateway",
++    "التقاط من الـ Gateway": "Capture from gateway",
+     "التوصيات": "Recommendations",
+-    "الجيت واي": "Gateway",
++    "الـ Gateway": "Gateway",
+     "الجلسة بتفضل محفوظة بعد أول دخول — مش هتكتب كلمة السر كل مرة.": "Your session stays signed in after the first sign-in, so you will not retype the password.",
+     "الجو بارد": "Air is cold",
+     "الجو حر": "Air is hot",
+     "الحرارة": "Temperature",
+     "الحرارة في النطاق": "Temperature is in range",
+     "الحساب": "Account",
+-    "الحساب بيحمي التحكم في البيت — حد يعمله مرة واحدة بس.": "The account protects control of the greenhouse. Set it up once.",
++    "الحساب بيحمي التحكم في الصوبة — حد يعمله مرة واحدة بس.": "The account protects control of the greenhouse. Set it up once.",
+     "الخزان فاضي": "Tank is empty",
+-    "الخزان فاضي — العقدة بترفض التشغيل للحماية من التشغيل الجاف": "Tank is empty — the node refuses to run the pump to protect it from dry running",
+-    "الرسم بيتغذى من رسائل sensors اللي العقدة بتبعتها كل 5 ثواني.": "The chart is fed by the sensor messages the node publishes every 5 seconds.",
++    "الخزان فاضي — الـ Node بترفض التشغيل للحماية من التشغيل الجاف": "Tank is empty — the node refuses to run the pump to protect it from dry running",
++    "الرسم بيتغذى من رسائل sensors اللي الـ Node بتبعتها كل 5 ثواني.": "The chart is fed by the sensor messages the node publishes every 5 seconds.",
+     "الرطوبة": "Humidity",
+     "الرفع فشل": "Upload failed",
+     "السحابة ورفع الصور": "Cloud and photo upload",
+     "الصور بترفع على مستضيف مجاني والرابط بيتحفظ في Firestore. مفيش Firebase Storage (مدفوع).": "Photos upload to a free host and the link is stored in Firestore. No Firebase Storage (paid).",
+     "الصورة مش متاحة": "Photo unavailable",
+-    "العقدة هي اللي بتقرر وتشغل لوحدها": "The node decides and switches on its own",
++    "الـ Node هي اللي بتقرر وتشغل لوحدها": "The node decides and switches on its own",
+     "الكاميرا": "Camera",
+     "المروحة": "Fan",
+     "المزرعة الذكية · HakimGrow": "Smart Farm · HakimGrow",
+@@ -101,17 +101,17 @@
+     "النباتات": "Plants",
+     "انت اللي بتتحكم، والقرار الآلي متوقف": "You are in control; automation is paused",
+     "بانتظار التأكيد": "Waiting for acknowledgement",
+-    "بتتحدث أول ما الجيت واي يبعت": "Updates as soon as the gateway sends one",
++    "بتتحدث أول ما الـ Gateway يبعت": "Updates as soon as the gateway sends one",
+     "بتسحب من خزان المياه": "Draws from the water tank",
+     "بتشتغل لما الحرارة تعدي 30°": "Runs when the temperature passes 30°",
+     "بتشتغل لما الحساس يقرا ظلام": "Runs when the sensor reads darkness",
+     "بلوتوث BLE": "Bluetooth LE",
+-    "بلوتوث الجيت واي": "Gateway Bluetooth",
+-    "بنك النباتات": "Plant bank",
+-    "بيانات الشبكة بتروح للجيت واي بالبلوتوث، وهو بيبعتها للعقدة بـ ESP-NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP-NOW.",
++    "بلوتوث الـ Gateway": "Gateway Bluetooth",
++    "نباتاتي": "My plants",
++    "بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP-NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP-NOW.",
+     "بيبعت...": "Sending...",
+     "بيتصل": "Connecting",
+-    "بيتصل بالبروكر...": "Connecting to the broker...",
++    "بيتصل بالـ Broker...": "Connecting to the broker...",
+     "بيحب الإضاءة القوية": "Prefers strong light",
+     "بيدور...": "Scanning...",
+     "بيرفع": "Uploading",
+@@ -132,9 +132,9 @@
+     "جاهزة": "Ready",
+     "جرب تاني": "Try again",
+     "جلسة محفوظة": "Saved session",
+-    "حالة الحساسات": "Sensor status",
+-    "حالة العقدة": "Node status",
+-    "حالة المحمية": "Greenhouse status",
++    "قراءات الحساسات": "Sensor status",
++    "حالة الـ Node": "Node status",
++    "حالة الصوبة": "Greenhouse status",
+     "حذف": "Delete",
+     "حذف النبات؟": "Delete this plant?",
+     "حرارة التربة": "Soil temperature",
+@@ -146,14 +146,14 @@
+     "حفظ التعديلات": "Save changes",
+     "حفظ وإعادة الاتصال": "Save and reconnect",
+     "حكيم": "Hakim",
+-    "حكيم · مشروع IoT Mobile Technology — عقدة ESP8266 + جيت واي ESP32-CAM + تطبيق Flutter.": "Hakim · IoT Mobile Technology project — ESP8266 node + ESP32-CAM gateway + Flutter app.",
++    "حكيم · مشروع IoT Mobile Technology — Node ESP8266 + Gateway ESP32-CAM + تطبيق Flutter.": "Hakim · IoT Mobile Technology project — ESP8266 node + ESP32-CAM gateway + Flutter app.",
+     "حماية من التشغيل الجاف": "Dry-run protection",
+     "خروج": "Sign out",
+     "خزان المياه": "Water tank",
+     "خطأ": "Error",
+     "دخول": "Sign in",
+     "دلوقتي": "Just now",
+-    "دوس \"التقاط من الجيت واي\" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.": "Tap \"Capture from gateway\" or take a photo with the phone camera and it will show here and in the gallery.",
++    "دوس \"التقاط من الـ Gateway\" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.": "Tap \"Capture from gateway\" or take a photo with the phone camera and it will show here and in the gallery.",
+     "دوّر على ESP32-CAM": "Find ESP32-CAM",
+     "رابط صورة (اختياري)": "Photo URL (optional)",
+     "ربط الواي فاي": "Wi-Fi setup",
+@@ -168,29 +168,29 @@
+     "سجّل كل نبات باحتياجه من الحرارة والرطوبة، وقارن بينهم في نظرة واحدة.": "Record each plant with its temperature and humidity needs and compare them at a glance.",
+     "شغال": "Running",
+     "صحة": "Health",
+-    "صور الجيت واي وصور الموبايل في مكان واحد": "Gateway and phone photos in one place",
++    "صور الـ Gateway وصور الموبايل في مكان واحد": "Gateway and phone photos in one place",
+     "عرض سجل الرسائل": "Show message log",
+     "عن التطبيق": "About",
+     "عندك حساب بالفعل؟": "Already have an account?",
+-    "عنوان البروكر": "Broker address",
++    "عنوان الـ Broker": "Broker address",
+     "غير متصل": "Disconnected",
+     "فاضي": "Empty",
+-    "كاميرا الجيت واي": "Gateway camera",
++    "كاميرا الـ Gateway": "Gateway camera",
+     "كاميرا الموبايل": "Phone camera",
+-    "كل أمر بيتبعت للعقدة وبستنى تأكيدها": "Every command goes to the node and waits for its acknowledgement",
+-    "كل اللي وصل من العقدة والبروكر": "Everything received from the node and broker",
++    "كل أمر بيتبعت للـ Node وبستنى تأكيدها": "Every command goes to the node and waits for its acknowledgement",
++    "كل اللي وصل من الـ Node والـ Broker": "Everything received from the node and broker",
+     "كل المؤشرات في النطاق.": "All readings are in range.",
+     "كلمة السر": "Password",
+     "كلمة السر 6 حروف على الأقل": "Password must be at least 6 characters",
+     "كلمة سر الشبكة": "Network password",
+     "متصل": "Connected",
+-    "متصل بالبروكر": "Connected to broker",
++    "متصل بالـ Broker": "Connected to broker",
+     "متوسط": "Medium",
+-    "محتاج اتصال بالعقدة": "Needs a node connection",
++    "محتاج اتصال بالـ Node": "Needs a node connection",
+     "محتاج حساب جديد؟": "Need a new account?",
+     "محتاج قراءتين على الأقل عشان الرسم يظهر. سيب التطبيق شغال شوية.": "At least two readings are needed for the chart. Leave the app running for a moment.",
+     "مروحة التهوية": "Ventilation fan",
+-    "مستني أول قراءة من العقدة...": "Waiting for the first reading from the node...",
++    "مستني أول قراءة من الـ Node...": "Waiting for the first reading from the node...",
+     "مسجل دخول": "Signed in",
+     "مش متصل": "Offline",
+     "مش متصلة": "Offline",
+@@ -201,16 +201,16 @@
+     "مظلم": "Dark",
+     "معرّف الجهاز": "Device ID",
+     "مفيش": "None",
+-    "مفيش اتصال بالعقدة": "No connection to the node",
+-    "مفيش اتصال بالعقدة ولا بالبلوتوث. الأوامر بتتحفظ في الطابور وتتنفذ لما الاتصال يرجع.": "No connection to the node or Bluetooth. Commands are queued and run when the link returns.",
++    "مفيش اتصال بالـ Node": "No connection to the node",
++    "مفيش اتصال بالـ Node ولا بالبلوتوث. الأوامر بتتحفظ في الطابور وتتنفذ لما الاتصال يرجع.": "No connection to the node or Bluetooth. Commands are queued and run when the link returns.",
+     "مفيش اتصال — الأمر في الطابور وهيتنفذ لما الاتصال يرجع": "Offline — the command is queued and will run when the link returns",
+     "مفيش اتصال — الوضع اتغير محليًا والأمر في الطابور": "Offline — changed locally and the command is queued",
+     "مفيش رد لسه. كل أمر بيترد عليه بـ ack فيه ok والسبب.": "No reply yet. Every command is answered with an ack carrying ok and the reason.",
+     "مفيش رسائل": "No messages",
+-    "مفيش رسائل لسه — أول ما العقدة تبعت، هتظهر هنا.": "No messages yet — they appear here as soon as the node publishes.",
++    "مفيش رسائل لسه — أول ما الـ Node تبعت، هتظهر هنا.": "No messages yet — they appear here as soon as the node publishes.",
+     "مفيش صور بعد": "No photos yet",
+     "مفيش قراءات كفاية": "Not enough readings",
+-    "مفيش قراءات محفوظة. أول ما العقدة تبعت، كل حاجة هتظهر هنا.": "No saved readings. Everything appears here as soon as the node publishes.",
++    "مفيش قراءات محفوظة. أول ما الـ Node تبعت، كل حاجة هتظهر هنا.": "No saved readings. Everything appears here as soon as the node publishes.",
+     "مفيش قراءة": "No reading",
+     "مفيش نباتات مسجلة": "No plants yet",
+     "مقارنة رطوبة التربة": "Soil moisture comparison",
+@@ -224,18 +224,19 @@
+     "وضع التشغيل": "Run mode",
+     "يدوي": "Manual",
+     "يوم": "Day",
++    "البلوتوث متاح على الموبايل بس — على الويب استخدم الاتصال بالـ Node عبر MQTT.": "Bluetooth is available on the phone app only — on the web the node is reached over MQTT.",
+     "التبديل بضغطة واحدة — التطبيق بيشتغل بالعربي والإنجليزي، والعربي هو الافتراضي.": "One tap to switch — the app runs in Arabic and English, with Arabic as the default.",
+     "متصل بالبلوتوث": "Bluetooth connected",
+     "بيدور على أجهزة قريبة...": "Looking for nearby devices...",
+     "ملقيتش جهاز — شغّل ESP32-CAM وقرب منه": "No device found — power the ESP32-CAM and move closer",
+     "متصل بس مفيش Nordic UART service": "Connected but no Nordic UART service",
+     "اترفعت واتحفظ رابطها في Firestore": "Uploaded and its link saved to Firestore",
+-    "الجيت واي بعت صورة جديدة": "The gateway sent a new photo",
++    "الـ Gateway بعت صورة جديدة": "The gateway sent a new photo",
+     "بيجهز الكاميرا...": "Preparing the camera...",
+     "التصوير اتلغى": "Capture cancelled",
+     "الرفع فشل — جرب تاني": "Upload failed — try again",
+     "الصورة اتحفظت على الموبايل بس — محتاج مفتاح رفع في الإعدادات": "Photo saved on the phone only — an upload key is needed in Settings",
+-    "اتبعت أمر تصوير للجيت واي — مستني الصورة": "Capture command sent to the gateway — waiting for the photo",
++    "اتبعت أمر تصوير للـ Gateway — مستني الصورة": "Capture command sent to the gateway — waiting for the photo",
+     "بدء التطبيق خد وقت أطول من المتوقع. لو الشاشة دي فضلت واقفة، اقفل التطبيق وافتحه تاني.": "Startup took longer than expected. If this screen stays stuck, close the app and open it again.",
+     // --- English coverage pass (v7) ---
+     "ممتاز": "Excellent",
+diff -ruN base/lib/services/ble_service.dart v11/lib/services/ble_service.dart
+--- a/lib/services/ble_service.dart	2026-12-03 06:44:48.534069211 +0200
++++ b/lib/services/ble_service.dart	2026-12-03 17:28:01.873398567 +0200
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ import 'dart:convert';
+ 
++import 'package:flutter/foundation.dart' show kIsWeb;
+ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+ 
+ import '../l10n/t.dart';
+@@ -28,6 +29,10 @@
+   bool get isConnected => state == BleState.connected;
+ 
+   Future<void> scan() async {
++    if (kIsWeb) {
++      _set(BleState.unsupported, t('البلوتوث متاح على الموبايل بس — على الويب استخدم الاتصال بالـ Node عبر MQTT.'));
++      return;
++    }
+     _set(BleState.scanning, 'بيدور على أجهزة قريبة...');
+     try {
+       FlutterBluePlus.startScan(timeout: const Duration(seconds: 8));
+diff -ruN base/lib/services/notification_service.dart v11/lib/services/notification_service.dart
+--- a/lib/services/notification_service.dart	2026-12-03 04:38:20.000000000 +0200
++++ b/lib/services/notification_service.dart	2026-12-03 17:28:01.873438881 +0200
+@@ -1,3 +1,4 @@
++import 'package:flutter/foundation.dart' show kIsWeb;
+ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+ 
+ /// Local alerts (tank empty, dry soil, heat). No server push, no billing.
+@@ -6,6 +7,7 @@
+   bool _ready = false;
+ 
+   Future<void> init() async {
++    if (kIsWeb) return;
+     if (_ready) return;
+     try {
+       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+diff -ruN base/lib/state/app_state.dart v11/lib/state/app_state.dart
+--- a/lib/state/app_state.dart	2026-12-03 06:44:48.534172298 +0200
++++ b/lib/state/app_state.dart	2026-12-03 17:28:01.873463694 +0200
+@@ -381,7 +381,7 @@
+     final id = (d['id'] ?? '').toString();
+     final ok = d['ok'] == true || d['ok'] == 1;
+     final reason = (d['reason'] ?? '').toString();
+-    final message = ok ? 'تم بنجاح${reason.isEmpty ? '' : ' — $reason'}' : 'العقدة رفضت: ${reason.isEmpty ? 'خطأ' : reason}';
++    final message = ok ? 'تم بنجاح${reason.isEmpty ? '' : ' — $reason'}' : 'الـ Node رفضت: ${reason.isEmpty ? 'خطأ' : reason}';
+     lastAck = AckResult(ok, message, DateTime.now());
+     if (id.isNotEmpty) {
+       final cmd = pending.remove(id);
+@@ -403,7 +403,7 @@
+     if (shots.length > 24) shots.removeLast();
+     _saveShots();
+     captureState = CaptureState.ready;
+-    cameraMessage = 'الجيت واي بعت صورة جديدة';
++    cameraMessage = 'الـ Gateway بعت صورة جديدة';
+     camBusy = false;
+     if (autoCapture) _notify('img', 'صورة جديدة', 'الكاميرا التقطت صورة تلقائيًا');
+     notifyListeners();
+@@ -424,7 +424,7 @@
+ 
+   Future<bool> captureFromGateway() async {
+     captureState = CaptureState.capturing;
+-    cameraMessage = 'اتبعت أمر تصوير للجيت واي — مستني الصورة';
++    cameraMessage = 'اتبعت أمر تصوير للـ Gateway — مستني الصورة';
+     camBusy = true;
+     notifyListeners();
+     final cmd = {'id': _newId(), 'set': 'capture'};
+@@ -458,7 +458,7 @@
+       final p = pending[id];
+       if (p == null) return;
+       pending.remove(id);
+-      lastAck = AckResult(false, 'مفيش رد من العقدة على "$label" — اتأكد إنها شغالة', DateTime.now());
++      lastAck = AckResult(false, 'مفيش رد من الـ Node على "$label" — اتأكد إنها شغالة', DateTime.now());
+       notifyListeners();
+     });
+     return true;
+@@ -580,7 +580,7 @@
+         wifiStatus = st == 'ok'
+             ? 'اتوصلت بالشبكة $ssid${ip.isEmpty ? '' : ' — IP: $ip'}'
+             : st == 'stored'
+-                ? 'الجيت واي حفظ البيانات وبعتها للعقدة — العقدة بتتصل دلوقتي...'
++                ? 'الـ Gateway حفظ البيانات وبعتها للـ Node — الـ Node بتتصل دلوقتي...'
+                 : 'فشل: ${msg.isEmpty ? st : msg}';
+         notifyListeners();
+       }
+@@ -602,13 +602,13 @@
+       return;
+     }
+     wifiBusy = true;
+-    wifiStatus = 'اتبعت للجيت واي — مستني الرد...';
++    wifiStatus = 'اتبعت للـ Gateway — مستني الرد...';
+     notifyListeners();
+     await _ble.sendCommand({'id': _newId(), 'set': 'wifi', 'ssid': ssid.trim(), 'psk': psk});
+     Timer(const Duration(seconds: 15), () {
+       if (wifiBusy) {
+         wifiBusy = false;
+-        wifiStatus = 'مفيش رد من الجيت واي — اتأكد إنه متوصل وإن ESP-NOW شغال';
++        wifiStatus = 'مفيش رد من الـ Gateway — اتأكد إنه متوصل وإن ESP-NOW شغال';
+         notifyListeners();
+       }
+     });
+diff -ruN base/lib/ui/camera_screen.dart v11/lib/ui/camera_screen.dart
+--- a/lib/ui/camera_screen.dart	2026-12-03 06:44:48.526801944 +0200
++++ b/lib/ui/camera_screen.dart	2026-12-03 17:28:01.873519326 +0200
+@@ -22,7 +22,7 @@
+       child: ListView(
+         padding: EdgeInsets.only(bottom: Insets.huge),
+         children: [
+-          ScreenHeader(title: t('الكاميرا'), subtitle: t('صور الجيت واي وصور الموبايل في مكان واحد')),
++          ScreenHeader(title: t('الكاميرا'), subtitle: t('صور الـ Gateway وصور الموبايل في مكان واحد')),
+           Padding(
+             padding: EdgeInsets.symmetric(horizontal: Insets.l),
+             child: Column(
+@@ -32,7 +32,7 @@
+                 SizedBox(height: Insets.m),
+                 _actions(context, s),
+                 SizedBox(height: Insets.xl),
+-                SectionHeader(title: t('آخر صورة'), subtitle: t('بتتحدث أول ما الجيت واي يبعت')),
++                SectionHeader(title: t('آخر صورة'), subtitle: t('بتتحدث أول ما الـ Gateway يبعت')),
+                 if (latest == null)
+                   AppCard(
+                     child: Padding(
+@@ -40,13 +40,13 @@
+                       child: EmptyState(
+                         icon: Icons.photo_camera_outlined,
+                         title: t('مفيش صور بعد'),
+-                        message: t('دوس "التقاط من الجيت واي" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.'),
++                        message: t('دوس "التقاط من الـ Gateway" أو صوّر بكاميرا الموبايل، والصورة هتظهر هنا وفي المعرض.'),
+                         action: SizedBox(
+                           height: 42,
+                           child: FilledButton.icon(
+                             onPressed: s.canCommand ? () => s.captureFromGateway() : null,
+                             icon: Icon(Icons.photo_camera, size: 17),
+-                            label: Text(t('التقاط من الجيت واي')),
++                            label: Text(t('التقاط من الـ Gateway')),
+                             style: FilledButton.styleFrom(minimumSize: Size(0, 42)),
+                           ),
+                         ),
+@@ -94,7 +94,7 @@
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+-                    Text(t('كاميرا الجيت واي'), style: AppText.title.copyWith(fontSize: 16)),
++                    Text(t('كاميرا الـ Gateway'), style: AppText.title.copyWith(fontSize: 16)),
+                     SizedBox(height: 2),
+                     Text('ESP32-CAM · OV2640', style: AppText.micro.copyWith(fontSize: 10.5)),
+                   ],
+@@ -112,15 +112,15 @@
+           Container(height: 1, color: AppColors.outlineSoft),
+           SizedBox(height: Insets.s),
+           InfoRow(
+-            label: t('الجيت واي'),
+-            value: s.reading.gwOnline ? t('متصل بالبروكر') : t('مش متصل'),
++            label: t('الـ Gateway'),
++            value: s.reading.gwOnline ? t('متصل بالـ Broker') : t('مش متصل'),
+             valueColor: s.reading.gwOnline ? AppColors.primary : AppColors.textMuted,
+             icon: Icons.router_outlined,
+           ),
+           InfoRow(label: t('آخر صورة'), value: s.lastImageAt == null ? t('مفيش') : _time(s.lastImageAt!), icon: Icons.schedule),
+           InfoRow(
+             label: t('المصدر'),
+-            value: s.shots.isEmpty ? '—' : (s.shots.first.source == 'phone' ? t('كاميرا الموبايل') : t('الجيت واي')),
++            value: s.shots.isEmpty ? '—' : (s.shots.first.source == 'phone' ? t('كاميرا الموبايل') : t('الـ Gateway')),
+             icon: Icons.source_outlined,
+           ),
+           if (s.cameraMessage.isNotEmpty) ...[
+@@ -154,7 +154,7 @@
+               icon: busy
+                   ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryInk))
+                   : Icon(Icons.photo_camera, size: 19),
+-              label: Text(busy ? t('بيشتغل...') : t('التقاط من الجيت واي')),
++              label: Text(busy ? t('بيشتغل...') : t('التقاط من الـ Gateway')),
+               style: FilledButton.styleFrom(minimumSize: Size(0, 52), textStyle: AppText.button.copyWith(fontSize: 13.5)),
+             ),
+           ),
+@@ -205,7 +205,7 @@
+               child: Row(
+                 children: [
+                   StatusPill(
+-                    label: shot.source == 'phone' ? t('كاميرا الموبايل') : t('الجيت واي'),
++                    label: shot.source == 'phone' ? t('كاميرا الموبايل') : t('الـ Gateway'),
+                     color: AppColors.primary,
+                     icon: shot.source == 'phone' ? Icons.smartphone : Icons.router_outlined,
+                     dense: true,
+@@ -350,7 +350,7 @@
+               child: Row(
+                 children: [
+                   StatusPill(
+-                    label: shot.source == 'phone' ? t('كاميرا الموبايل') : t('الجيت واي'),
++                    label: shot.source == 'phone' ? t('كاميرا الموبايل') : t('الـ Gateway'),
+                     color: AppColors.primary,
+                     dense: true,
+                   ),
+diff -ruN base/lib/ui/control_screen.dart v11/lib/ui/control_screen.dart
+--- a/lib/ui/control_screen.dart	2026-12-03 06:44:48.526895631 +0200
++++ b/lib/ui/control_screen.dart	2026-12-03 17:28:01.873553273 +0200
+@@ -34,9 +34,9 @@
+                     icon: Icons.link_off,
+                     title: t('التحكم مقفول دلوقتي'),
+                     message: s.queued > 0
+-                        ? tx('مفيش اتصال بالعقدة. ${s.queued} أمر في الطابور وهيتنفذ أول ما الاتصال يرجع.',
++                        ? tx('مفيش اتصال بالـ Node. ${s.queued} أمر في الطابور وهيتنفذ أول ما الاتصال يرجع.',
+                             'No link to the node. ${s.queued} command(s) queued and they will run when the link returns.')
+-                        : t('مفيش اتصال بالعقدة ولا بالبلوتوث. الأوامر بتتحفظ في الطابور وتتنفذ لما الاتصال يرجع.'),
++                        : t('مفيش اتصال بالـ Node ولا بالبلوتوث. الأوامر بتتحفظ في الطابور وتتنفذ لما الاتصال يرجع.'),
+                     action: TextButton(
+                       onPressed: s.reconnect,
+                       style: TextButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: Insets.s), minimumSize: Size(0, 32)),
+@@ -47,7 +47,7 @@
+                 ],
+                 _modeCard(context, s),
+                 SizedBox(height: Insets.l),
+-                SectionHeader(title: t('المشغلات'), subtitle: t('كل أمر بيتبعت للعقدة وبستنى تأكيدها')),
++                SectionHeader(title: t('المشغلات'), subtitle: t('كل أمر بيتبعت للـ Node وبستنى تأكيدها')),
+                 ActuatorCard(
+                   icon: Icons.water_drop,
+                   title: t('مضخة الري'),
+@@ -57,9 +57,9 @@
+                   enabled: !offline,
+                   color: AppColors.water,
+                   disabledReason: tankEmpty
+-                      ? t('الخزان فاضي — العقدة بترفض التشغيل للحماية من التشغيل الجاف')
++                      ? t('الخزان فاضي — الـ Node بترفض التشغيل للحماية من التشغيل الجاف')
+                       : offline
+-                          ? t('محتاج اتصال بالعقدة')
++                          ? t('محتاج اتصال بالـ Node')
+                           : null,
+                   footer: tx('مرات التشغيل في الجلسة: ${s.pumpRuns}', 'Runs this session: ${s.pumpRuns}'),
+                   onToggle: () => _toggle(context, s, 'pump', !r.pump, t('مضخة الري')),
+@@ -73,7 +73,7 @@
+                   pending: s.isPending('fan'),
+                   enabled: !offline,
+                   color: AppColors.info,
+-                  disabledReason: offline ? t('محتاج اتصال بالعقدة') : null,
++                  disabledReason: offline ? t('محتاج اتصال بالـ Node') : null,
+                   onToggle: () => _toggle(context, s, 'fan', !r.fan, t('مروحة التهوية')),
+                 ),
+                 SizedBox(height: Insets.m),
+@@ -85,7 +85,7 @@
+                   pending: s.isPending('light'),
+                   enabled: !offline,
+                   color: AppColors.light,
+-                  disabledReason: offline ? t('محتاج اتصال بالعقدة') : null,
++                  disabledReason: offline ? t('محتاج اتصال بالـ Node') : null,
+                   onToggle: () => _toggle(context, s, 'light', !r.lightOn, t('إضاءة النمو')),
+                 ),
+                 SizedBox(height: Insets.xl),
+@@ -124,7 +124,7 @@
+                     Text(t('وضع التشغيل'), style: AppText.title.copyWith(fontSize: 16)),
+                     SizedBox(height: 2),
+                     Text(
+-                      auto ? t('العقدة هي اللي بتقرر وتشغل لوحدها') : t('انت اللي بتتحكم، والقرار الآلي متوقف'),
++                      auto ? t('الـ Node هي اللي بتقرر وتشغل لوحدها') : t('انت اللي بتتحكم، والقرار الآلي متوقف'),
+                       style: AppText.micro.copyWith(fontSize: 10.5),
+                     ),
+                   ],
+@@ -184,7 +184,7 @@
+                 color: ack == null ? AppColors.textFaint : (ack.ok ? AppColors.primary : AppColors.danger),
+               ),
+               SizedBox(width: Insets.s),
+-              Text(t('آخر رد من العقدة'), style: AppText.title.copyWith(fontSize: 15)),
++              Text(t('آخر رد من الـ Node'), style: AppText.title.copyWith(fontSize: 15)),
+             ],
+           ),
+           SizedBox(height: Insets.s),
+@@ -205,9 +205,9 @@
+           SizedBox(height: Insets.m),
+           Container(height: 1, color: AppColors.outlineSoft),
+           SizedBox(height: Insets.s),
+-          InfoRow(label: t('حالة العقدة'), value: s.reading.online ? t('متصل') : t('مش متصل'), valueColor: s.reading.online ? AppColors.primary : AppColors.textMuted),
+-          InfoRow(label: t('الجيت واي'), value: s.reading.gwOnline ? t('متصل') : t('مش متصل'), valueColor: s.reading.gwOnline ? AppColors.primary : AppColors.textMuted),
+-          InfoRow(label: t('المسار'), value: s.mqOnline ? t('MQTT (بروكر)') : (s.bleOnline ? t('بلوتوث BLE') : t('مفيش'))),
++          InfoRow(label: t('حالة الـ Node'), value: s.reading.online ? t('متصل') : t('مش متصل'), valueColor: s.reading.online ? AppColors.primary : AppColors.textMuted),
++          InfoRow(label: t('الـ Gateway'), value: s.reading.gwOnline ? t('متصل') : t('مش متصل'), valueColor: s.reading.gwOnline ? AppColors.primary : AppColors.textMuted),
++          InfoRow(label: t('المسار'), value: s.mqOnline ? t('MQTT (Broker)') : (s.bleOnline ? t('بلوتوث BLE') : t('مفيش'))),
+         ],
+       ),
+     );
+@@ -221,7 +221,7 @@
+     if (!sent) {
+       showAppSnack(context, t('مفيش اتصال — الأمر في الطابور وهيتنفذ لما الاتصال يرجع'), error: true);
+     } else {
+-      showAppSnack(context, tx('اتبعت: ${on ? 'تشغيل' : 'إيقاف'} $label — مستني تأكيد العقدة',
++      showAppSnack(context, tx('اتبعت: ${on ? 'تشغيل' : 'إيقاف'} $label — مستني تأكيد الـ Node',
+           'Sent: ${on ? 'On' : 'Off'} $label — waiting for the node to confirm'));
+     }
+   }
+@@ -235,7 +235,7 @@
+         content: Text(
+           isPump && on
+               ? t('المضخة هتشتغل لحد ما التربة توصل للحد المطلوب أو توقفها بنفسك.')
+-              : t('الأمر هيتبعت للعقدة، والتطبيق هيستنى التأكيد قبل ما يعرض الحالة الجديدة.'),
++              : t('الأمر هيتبعت للـ Node، والتطبيق هيستنى التأكيد قبل ما يعرض الحالة الجديدة.'),
+         ),
+         actions: [
+           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء'), style: TextStyle(color: AppColors.textMuted))),
+diff -ruN base/lib/ui/dashboard_screen.dart v11/lib/ui/dashboard_screen.dart
+--- a/lib/ui/dashboard_screen.dart	2026-12-03 06:44:48.531785645 +0200
++++ b/lib/ui/dashboard_screen.dart	2026-12-03 17:28:01.873586387 +0200
+@@ -70,7 +70,7 @@
+                   SizedBox(height: Insets.l),
+                   _chartCard(s),
+                   SizedBox(height: Insets.xl),
+-                  SectionHeader(title: t('حالة الحساسات'), subtitle: t('آخر قراءة من العقدة، مع اتجاه التغير')),
++                  SectionHeader(title: t('قراءات الحساسات'), subtitle: t('آخر قراءة من الـ Node، مع اتجاه التغير')),
+                   _grid(s),
+                   SizedBox(height: Insets.xl),
+                   _recommendations(s),
+@@ -92,12 +92,12 @@
+       padding: EdgeInsets.only(bottom: Insets.m),
+       child: InlineNotice(
+         icon: connecting ? Icons.sync : Icons.cloud_off,
+-        title: connecting ? t('بيتصل بالبروكر...') : t('مفيش اتصال بالعقدة'),
++        title: connecting ? t('بيتصل بالـ Broker...') : t('مفيش اتصال بالـ Node'),
+         message: connecting
+-            ? tx('بيجرب ${s.linkEndpoint.isEmpty ? 'بروكرات MQTT' : s.linkEndpoint}',
++            ? tx('بيجرب ${s.linkEndpoint.isEmpty ? 'Brokerات MQTT' : s.linkEndpoint}',
+                 'Trying ${s.linkEndpoint.isEmpty ? 'MQTT brokers' : s.linkEndpoint}')
+             : tx(
+-                'اللي شايفه آخر قراءة وصلت${s.queued > 0 ? ' · ${s.queued} أمر مستني الاتصال' : ''}. هيعيد المحاولة تلقائيًا.',
++                'ده آخر قراءة وصلت${s.queued > 0 ? ' · ${s.queued} أمر مستني الاتصال' : ''}. هيعيد المحاولة تلقائيًا.',
+                 'Showing the last reading received${s.queued > 0 ? ' · ${s.queued} command(s) waiting for the link' : ''}. Retrying automatically.',
+               ),
+         color: connecting ? AppColors.info : AppColors.warn,
+@@ -176,7 +176,7 @@
+                       spacing: Insets.s,
+                       runSpacing: 4,
+                       children: [
+-                        Text(t('حالة المحمية'), style: AppText.title.copyWith(fontSize: 16)),
++                        Text(t('حالة الصوبة'), style: AppText.title.copyWith(fontSize: 16)),
+                         StatusPill(
+                           label: t(s.healthLabel),
+                           color: s.healthScore >= 70 ? AppColors.ok : (s.healthScore >= 50 ? AppColors.warn : AppColors.danger),
+@@ -238,7 +238,7 @@
+   String _summary(AppState s) {
+     final r = s.reading;
+     if (!r.hasAny) {
+-      return s.mqOnline ? t('مستني أول قراءة من العقدة...') : t('مفيش قراءات محفوظة. أول ما العقدة تبعت، كل حاجة هتظهر هنا.');
++      return s.mqOnline ? t('مستني أول قراءة من الـ Node...') : t('مفيش قراءات محفوظة. أول ما الـ Node تبعت، كل حاجة هتظهر هنا.');
+     }
+     final bits = <String>[];
+     if (r.soil != null) {
+@@ -303,7 +303,7 @@
+                   icon: Icons.show_chart,
+                   title: t('مفيش قراءات كفاية'),
+                   message: s.history.isEmpty
+-                      ? t('الرسم بيتغذى من رسائل sensors اللي العقدة بتبعتها كل 5 ثواني.')
++                      ? t('الرسم بيتغذى من رسائل sensors اللي الـ Node بتبعتها كل 5 ثواني.')
+                       : t('محتاج قراءتين على الأقل عشان الرسم يظهر. سيب التطبيق شغال شوية.'),
+                 ),
+               ),
+@@ -480,13 +480,13 @@
+     return Column(
+       crossAxisAlignment: CrossAxisAlignment.start,
+       children: [
+-        SectionHeader(title: t('آخر الرسائل'), subtitle: t('كل اللي وصل من العقدة والبروكر')),
++        SectionHeader(title: t('آخر الرسائل'), subtitle: t('كل اللي وصل من الـ Node والـ Broker')),
+         AppCard(
+           padding: EdgeInsets.symmetric(horizontal: Insets.l, vertical: Insets.s),
+           child: lines.isEmpty
+               ? Padding(
+                   padding: EdgeInsets.symmetric(vertical: Insets.m),
+-                  child: Text(t('مفيش رسائل لسه — أول ما العقدة تبعت، هتظهر هنا.'), style: AppText.caption),
++                  child: Text(t('مفيش رسائل لسه — أول ما الـ Node تبعت، هتظهر هنا.'), style: AppText.caption),
+                 )
+               : Column(
+                   children: [
+diff -ruN base/lib/ui/login_screen.dart v11/lib/ui/login_screen.dart
+--- a/lib/ui/login_screen.dart	2026-12-03 06:44:48.531998907 +0200
++++ b/lib/ui/login_screen.dart	2026-12-03 17:28:01.873605928 +0200
+@@ -112,7 +112,7 @@
+                               SizedBox(height: Insets.xs),
+                               Text(
+                                 _register
+-                                    ? t('الحساب بيحمي التحكم في البيت — حد يعمله مرة واحدة بس.')
++                                    ? t('الحساب بيحمي التحكم في الصوبة — حد يعمله مرة واحدة بس.')
+                                     : t('ادخل بحسابك عشان تشوف القراءات وتتحكم في المضخة والمروحة.'),
+                                 style: AppText.caption.copyWith(height: 1.5),
+                               ),
+diff -ruN base/lib/ui/plants_screen.dart v11/lib/ui/plants_screen.dart
+--- a/lib/ui/plants_screen.dart	2026-12-03 06:44:48.527248654 +0200
++++ b/lib/ui/plants_screen.dart	2026-12-03 17:28:01.873639568 +0200
+@@ -21,7 +21,7 @@
+         padding: EdgeInsets.only(bottom: Insets.huge),
+         children: [
+           ScreenHeader(
+-            title: t('بنك النباتات'),
++            title: t('نباتاتي'),
+             subtitle: tx('${s.plants.length} نبات مسجل', '${s.plants.length} plants'),
+             actions: [
+               IconButton(
+@@ -137,7 +137,7 @@
+       context: context,
+       builder: (ctx) => AlertDialog(
+         title: Text(t('حذف النبات؟')),
+-        content: Text(tx('هيتشال "${p.name}" من بنك النباتات.', 'Removing "${p.name}" from the plant bank.')),
++        content: Text(tx('هيتشال "${p.name}" من نباتاتي.', 'Removing "${p.name}" from the plant bank.')),
+         actions: [
+           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء'), style: TextStyle(color: AppColors.textMuted))),
+           FilledButton(
+diff -ruN base/lib/ui/settings_screen.dart v11/lib/ui/settings_screen.dart
+--- a/lib/ui/settings_screen.dart	2026-12-03 06:44:48.534292209 +0200
++++ b/lib/ui/settings_screen.dart	2026-12-03 17:28:01.873667166 +0200
+@@ -168,7 +168,7 @@
+             children: [
+               Icon(Icons.router_outlined, size: 18, color: AppColors.primary),
+               SizedBox(width: Insets.s),
+-              Text(t('الاتصال بالعقدة'), style: AppText.title.copyWith(fontSize: 15)),
++              Text(t('الاتصال بالـ Node'), style: AppText.title.copyWith(fontSize: 15)),
+               Spacer(),
+               StatusPill(
+                 label: s.link == LinkState.connected ? t('متصل') : (s.link == LinkState.connecting ? t('بيتصل') : t('غير متصل')),
+@@ -193,7 +193,7 @@
+                   controller: _host,
+                   textDirection: TextDirection.ltr,
+                   textAlign: TextAlign.right,
+-                  decoration: InputDecoration(labelText: t('عنوان البروكر'), isDense: true),
++                  decoration: InputDecoration(labelText: t('عنوان الـ Broker'), isDense: true),
+                 ),
+               ),
+               SizedBox(width: Insets.s),
+@@ -263,7 +263,7 @@
+             children: [
+               Icon(Icons.bluetooth, size: 18, color: AppColors.info),
+               SizedBox(width: Insets.s),
+-              Text(t('بلوتوث الجيت واي'), style: AppText.title.copyWith(fontSize: 15)),
++              Text(t('بلوتوث الـ Gateway'), style: AppText.title.copyWith(fontSize: 15)),
+               Spacer(),
+               StatusPill(
+                 label: s.bleOnline ? t('متصل') : t('مش متصل'),
+@@ -293,7 +293,7 @@
+           Text(t('ربط الواي فاي'), style: AppText.bodyStrong.copyWith(fontWeight: FontWeight.w700, fontSize: 13)),
+           SizedBox(height: 2),
+           Text(
+-            t('بيانات الشبكة بتروح للجيت واي بالبلوتوث، وهو بيبعتها للعقدة بـ ESP-NOW.'),
++            t('بيانات الشبكة بتروح للـ Gateway بالبلوتوث، وهو بيبعتها للـ Node بـ ESP-NOW.'),
+             style: AppText.micro.copyWith(fontSize: 10.5, height: 1.5),
+           ),
+           SizedBox(height: Insets.s),
+@@ -425,7 +425,7 @@
+           InfoRow(label: t('المسار'), value: s.mqOnline ? t('MQTT عبر WSS') : '—'),
+           SizedBox(height: Insets.s),
+           Text(
+-            t('حكيم · مشروع IoT Mobile Technology — عقدة ESP8266 + جيت واي ESP32-CAM + تطبيق Flutter.'),
++            t('حكيم · مشروع IoT Mobile Technology — Node ESP8266 + Gateway ESP32-CAM + تطبيق Flutter.'),
+             style: AppText.micro.copyWith(fontSize: 10, height: 1.6),
+           ),
+         ],
