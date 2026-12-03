@@ -1,0 +1,66 @@
+diff -ruN a/lib/l10n/t.dart b/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 17:53:56.308245907 +0200
++++ b/lib/l10n/t.dart	2026-12-03 18:02:33.470248313 +0200
+@@ -107,7 +107,7 @@
+     "بلوتوث BLE": "Bluetooth LE",
+     "بلوتوث Gateway": "Gateway Bluetooth",
+     "نباتاتي": "My plants",
+-    "بيانات الشبكة بتروح من Gateway بالبلوتوث، وNode بيبعتها بـ ESP‑NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP‑NOW.",
++    "بيانات الشبكة بتروح من Gateway بالبلوتوث، وبعدها Node بيبعتها بـ ESP‑NOW.": "The Wi-Fi details go to the gateway over Bluetooth and it forwards them to the node over ESP‑NOW.",
+     "بيبعت...": "Sending...",
+     "بيتصل": "Connecting",
+     "بيتصل مع Broker...": "Connecting to the broker...",
+@@ -177,7 +177,7 @@
+     "كاميرا Gateway": "Gateway camera",
+     "كاميرا الموبايل": "Phone camera",
+     "كل أمر بيروح على Node وبستنى تأكيدها": "Every command goes to the node and waits for its acknowledgement",
+-    "كل اللي وصل من Node وBroker": "Everything received from the node and broker",
++    "كل اللي وصل من Node ومن Broker": "Everything received from the node and broker",
+     "كل المؤشرات في النطاق.": "All readings are in range.",
+     "كلمة السر": "Password",
+     "كلمة السر 6 حروف على الأقل": "Password must be at least 6 characters",
+diff -ruN a/lib/state/app_state.dart b/lib/state/app_state.dart
+--- a/lib/state/app_state.dart	2026-12-03 17:53:56.309220341 +0200
++++ b/lib/state/app_state.dart	2026-12-03 18:02:33.470429513 +0200
+@@ -580,7 +580,7 @@
+         wifiStatus = st == 'ok'
+             ? 'اتوصلت بالشبكة $ssid${ip.isEmpty ? '' : ' — IP: $ip'}'
+             : st == 'stored'
+-                ? 'Gateway حفظ البيانات وبعتها على Node — وNode بتتصل دلوقتي...'
++                ? 'Gateway حفظ البيانات وبعتها على Node — وبعدها Node بتتصل دلوقتي...'
+                 : 'فشل: ${msg.isEmpty ? st : msg}';
+         notifyListeners();
+       }
+diff -ruN a/lib/ui/dashboard_screen.dart b/lib/ui/dashboard_screen.dart
+--- a/lib/ui/dashboard_screen.dart	2026-12-03 17:53:56.309698152 +0200
++++ b/lib/ui/dashboard_screen.dart	2026-12-03 18:02:33.470539335 +0200
+@@ -94,7 +94,7 @@
+         icon: connecting ? Icons.sync : Icons.cloud_off,
+         title: connecting ? t('بيتصل مع Broker...') : t('مفيش اتصال مع Node'),
+         message: connecting
+-            ? tx('بيجرب ${s.linkEndpoint.isEmpty ? 'Brokerات MQTT' : s.linkEndpoint}',
++            ? tx('بيجرب ${s.linkEndpoint.isEmpty ? 'اتصال MQTT' : s.linkEndpoint}',
+                 'Trying ${s.linkEndpoint.isEmpty ? 'MQTT brokers' : s.linkEndpoint}')
+             : tx(
+                 'ده آخر قراءة وصلت${s.queued > 0 ? ' · ${s.queued} أمر مستني الاتصال' : ''}. هيعيد المحاولة تلقائيًا.',
+@@ -480,7 +480,7 @@
+     return Column(
+       crossAxisAlignment: CrossAxisAlignment.start,
+       children: [
+-        SectionHeader(title: t('آخر الرسائل'), subtitle: t('كل اللي وصل من Node وBroker')),
++        SectionHeader(title: t('آخر الرسائل'), subtitle: t('كل اللي وصل من Node ومن Broker')),
+         AppCard(
+           padding: EdgeInsets.symmetric(horizontal: Insets.l, vertical: Insets.s),
+           child: lines.isEmpty
+diff -ruN a/lib/ui/settings_screen.dart b/lib/ui/settings_screen.dart
+--- a/lib/ui/settings_screen.dart	2026-12-03 17:53:56.309922422 +0200
++++ b/lib/ui/settings_screen.dart	2026-12-03 18:02:33.470598171 +0200
+@@ -293,7 +293,7 @@
+           Text(t('ربط الواي فاي'), style: AppText.bodyStrong.copyWith(fontWeight: FontWeight.w700, fontSize: 13)),
+           SizedBox(height: 2),
+           Text(
+-            t('بيانات الشبكة بتروح من Gateway بالبلوتوث، وNode بيبعتها بـ ESP‑NOW.'),
++            t('بيانات الشبكة بتروح من Gateway بالبلوتوث، وبعدها Node بيبعتها بـ ESP‑NOW.'),
+             style: AppText.micro.copyWith(fontSize: 10.5, height: 1.5),
+           ),
+           SizedBox(height: Insets.s),
