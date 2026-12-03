@@ -6,6 +6,7 @@ on:
     branches: [ redesign-v2 ]
     paths:
       - 'app-v7.patch'
+      - 'app-v8.patch'
       - '.github/workflows/build-v7.yml'
 
 permissions:
@@ -24,17 +25,20 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Unpack v6 source and apply the v7 patch
+      - name: Unpack v6 source and apply the v7 and v8 patches
         run: |
           mkdir -p app
           tar -xzf 6-app-src-v6.tar.gz -C app
           cd app
           sed '/^Binary files /d' ../app-v7.patch > /tmp/v7.patch
           patch -p1 --forward < /tmp/v7.patch
+          sed '/^Binary files /d' ../app-v8.patch > /tmp/v8.patch
+          patch -p1 --forward < /tmp/v8.patch
           echo "--- sanity checks ---"
           grep -c "late CloudService _cloud" lib/state/app_state.dart
           grep -c "class LangToggle" lib/design/components.dart
           grep -c "bootTimedOut" lib/state/app_state.dart
+          grep -c "Flexible" lib/ui/dashboard_screen.dart
       - name: Build APK (release, per ABI)
         working-directory: app
         run: |
@@ -57,6 +61,7 @@ jobs:
             - boot watchdog + per-step timeouts, visible error path
             - English: direction follows the language, missing translations added
             - one-tap AR/EN toggle on the login screen and in Settings, persisted
+            - dashboard hero row no longer overflows with long status labels
           files: |
             app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
