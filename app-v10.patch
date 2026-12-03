@@ -1,0 +1,100 @@
+diff -ruN v9/lib/l10n/t.dart v10/lib/l10n/t.dart
+--- a/lib/l10n/t.dart	2026-12-03 06:10:50.899594026 +0200
++++ b/lib/l10n/t.dart	2026-12-03 06:21:41.469550973 +0200
+@@ -224,6 +224,18 @@
+     "وضع التشغيل": "Run mode",
+     "يدوي": "Manual",
+     "يوم": "Day",
++    "التبديل بضغطة واحدة — التطبيق بيشتغل بالعربي والإنجليزي، والعربي هو الافتراضي.": "One tap to switch — the app runs in Arabic and English, with Arabic as the default.",
++    "متصل بالبلوتوث": "Bluetooth connected",
++    "بيدور على أجهزة قريبة...": "Looking for nearby devices...",
++    "ملقيتش جهاز — شغّل ESP32-CAM وقرب منه": "No device found — power the ESP32-CAM and move closer",
++    "متصل بس مفيش Nordic UART service": "Connected but no Nordic UART service",
++    "اترفعت واتحفظ رابطها في Firestore": "Uploaded and its link saved to Firestore",
++    "الجيت واي بعت صورة جديدة": "The gateway sent a new photo",
++    "بيجهز الكاميرا...": "Preparing the camera...",
++    "التصوير اتلغى": "Capture cancelled",
++    "الرفع فشل — جرب تاني": "Upload failed — try again",
++    "الصورة اتحفظت على الموبايل بس — محتاج مفتاح رفع في الإعدادات": "Photo saved on the phone only — an upload key is needed in Settings",
++    "اتبعت أمر تصوير للجيت واي — مستني الصورة": "Capture command sent to the gateway — waiting for the photo",
+     "بدء التطبيق خد وقت أطول من المتوقع. لو الشاشة دي فضلت واقفة، اقفل التطبيق وافتحه تاني.": "Startup took longer than expected. If this screen stays stuck, close the app and open it again.",
+     // --- English coverage pass (v7) ---
+     "ممتاز": "Excellent",
+diff -ruN v9/lib/services/ble_service.dart v10/lib/services/ble_service.dart
+--- a/lib/services/ble_service.dart	2026-12-03 06:10:50.899996994 +0200
++++ b/lib/services/ble_service.dart	2026-12-03 06:21:41.469718852 +0200
+@@ -3,6 +3,8 @@
+ 
+ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+ 
++import '../l10n/t.dart';
++
+ enum BleState { idle, scanning, connecting, connected, noDevice, unsupported, failed }
+ 
+ /// Nordic UART over BLE to the ESP32-CAM gateway. Same service/characteristic
+@@ -44,12 +46,12 @@
+         _set(BleState.noDevice, 'ملقيتش جهاز — شغّل ESP32-CAM وقرب منه');
+       }
+     } catch (e) {
+-      _set(BleState.unsupported, 'البلوتوث مش متاح: $e');
++      _set(BleState.unsupported, tx('البلوتوث مش متاح: $e', 'Bluetooth is unavailable: $e'));
+     }
+   }
+ 
+   Future<void> connectTo(BluetoothDevice d) async {
+-    _set(BleState.connecting, 'بيتصل بـ ${d.platformName}...');
++    _set(BleState.connecting, tx('بيتصل بـ ${d.platformName}...', 'Connecting to ${d.platformName}...'));
+     try {
+       await d.connect();
+       final services = await d.discoverServices();
+@@ -72,7 +74,7 @@
+       device = d;
+       _set(BleState.connected, 'متصل بالبلوتوث');
+     } catch (e) {
+-      _set(BleState.failed, 'فشل الاتصال: $e');
++      _set(BleState.failed, tx('فشل الاتصال: $e', 'Connection failed: $e'));
+     }
+   }
+ 
+diff -ruN v9/lib/state/app_state.dart v10/lib/state/app_state.dart
+--- a/lib/state/app_state.dart	2026-12-03 06:10:50.900063352 +0200
++++ b/lib/state/app_state.dart	2026-12-03 06:21:41.469743668 +0200
+@@ -493,7 +493,8 @@
+       final bytes = await x.readAsBytes();
+       final fmt = (x.mimeType ?? (x.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg')).toString();
+       captureState = CaptureState.uploading;
+-      cameraMessage = 'الصورة ${(bytes.length / 1024).toStringAsFixed(0)} كيلو — بيرفع...';
++      cameraMessage = tx('الصورة ${(bytes.length / 1024).toStringAsFixed(0)} كيلو — بيرفع...',
++        'Photo ${(bytes.length / 1024).toStringAsFixed(0)} KB — uploading...');
+       notifyListeners();
+ 
+       final url = await _cloud.uploadImage(bytes);
+@@ -538,12 +539,14 @@
+       final err = camErr ?? galErr;
+       camBusy = false;
+       captureState = CaptureState.ready;
+-      cameraMessage = err == null ? 'اترفعت واتحفظ رابطها في Firestore' : 'الرفع تم، والكتابة على Firestore فشلت — $err';
++      cameraMessage = err == null
++        ? t('اترفعت واتحفظ رابطها في Firestore')
++        : tx('الرفع تم، والكتابة على Firestore فشلت — $err', 'Uploaded, but the Firestore write failed — $err');
+       notifyListeners();
+     } catch (e) {
+       camBusy = false;
+       captureState = CaptureState.error;
+-      cameraMessage = 'خطأ في الكاميرا: $e';
++      cameraMessage = tx('خطأ في الكاميرا: $e', 'Camera error: $e');
+       notifyListeners();
+     }
+   }
+diff -ruN v9/lib/ui/settings_screen.dart v10/lib/ui/settings_screen.dart
+--- a/lib/ui/settings_screen.dart	2026-12-03 06:10:50.900219636 +0200
++++ b/lib/ui/settings_screen.dart	2026-12-03 06:21:41.469891855 +0200
+@@ -273,7 +273,7 @@
+             ],
+           ),
+           SizedBox(height: Insets.s),
+-          Text(s.bleDetail, style: AppText.caption),
++          Text(t(s.bleDetail), style: AppText.caption),
+           SizedBox(height: Insets.m),
+           SizedBox(
+             width: double.infinity,
